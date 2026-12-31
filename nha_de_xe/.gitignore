@@ -1,0 +1,14 @@
+.env
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+.vs/
+.vscode/
+*.user
+TestResults/
+*.tsbuildinfo
+# Chứng chỉ proxy riêng của máy build (xem docker/certs/README.md): không đưa lên git
+docker/certs/*.crt
+# Kết quả train PKLot (biểu đồ, ảnh val, trọng số .pt): chỉ để tham khảo trên máy, mô hình dùng thật là models/pklot_yolov8n.onnx
+PKLot_runs/
