@@ -125,7 +125,7 @@ internal static class ThuLai
 }
 
 /// <summary>
-/// Người có quyền dùng xe (chủ xe, hoặc người cùng nhóm khi xe được chia sẻ) bấm "Đúng là tôi" / "Không phải tôi".
+/// Chủ xe (hoặc người cùng nhóm nếu bật lại nhóm gia đình) bấm "Cho xe ra" / "Không phải tôi, giữ xe lại".
 /// Người trả lời TRƯỚC có hiệu lực; người sau nhận lỗi "Đã được [tên] xác nhận".
 /// Hai người bấm cùng lúc: ROWVERSION chặn người lưu sau, lần thử lại thấy yêu cầu đã có người trả lời.
 /// </summary>
@@ -155,6 +155,81 @@ public class NguoiDungXeXacNhanUseCase
             }
             yc.NguoiDungXeTraLoi(taiKhoanId, dongY, _clock.BayGio);
             await _ketThuc.LuuVaBaoAsync(yc, luot, ct);
+        });
+}
+
+/// <summary>
+/// Chủ xe vừa báo "Không phải tôi" rồi nhận ra bấm nhầm. Chỉ đúng người đã bấm, trong 60 giây, mỗi lượt gửi một lần.
+/// Chỉ gỡ nghi mất: cổng KHÔNG mở và KHÔNG tự tạo yêu cầu mới, camera (hoặc bảo vệ) phải thấy lại xe ở cổng mới hỏi lần nữa.
+/// Bảo vệ mở tay cùng lúc: khoá lạc quan trên trạng thái lượt, ai lưu trước thì tính.
+/// </summary>
+public class RutLaiKhongPhaiToiUseCase(ICongRaVaoRepository repo, IGoiChoModule goiCho, IThongBaoModule thongBao, IClock clock,
+                                       ILogger<RutLaiKhongPhaiToiUseCase>? log = null)
+{
+    public Task ThucHienAsync(int taiKhoanId, int yeuCauId, CancellationToken ct = default) =>
+        ThuLai.ChayAsync(repo, async () =>
+        {
+            var yc = await repo.TimYeuCauAsync(yeuCauId, ct);
+            var luot = yc is null ? null : await repo.TimLuotAsync(yc.LuotGuiId, ct);
+            if (yc is null || luot is null || yc.ChuXeTraLoiId != taiKhoanId
+                || !(await goiCho.LayNguoiDungXeAsync(luot.XeId, ct)).Contains(taiKhoanId))
+                throw new LoiNghiepVu(LoaiLoi.KhongTimThay, "KHONG_TIM_THAY_YEU_CAU", "Không tìm thấy yêu cầu xác nhận.");
+            if (await repo.DaRutLaiAsync(luot.Id, ct))
+                throw new LoiNghiepVu(LoaiLoi.XungDot, "DA_RUT_LAI", "Mỗi lần gửi xe chỉ sửa bấm nhầm được một lần. Hãy nhờ bảo vệ ở cổng ra.");
+            yc.RutLai(taiKhoanId, clock.BayGio);
+            luot.GoNghiMat();
+            await repo.LuuAsync(ct);
+
+            await BaoSauKhiLuu.ChayAsync(async () =>
+            {
+                var bienSo = (await goiCho.LayTinhTrangXeAsync(new[] { luot.XeId }, ct)).GetValueOrDefault(luot.XeId)?.BienSo ?? $"#{luot.XeId}";
+                await thongBao.GuiChoMoiAdminAsync(LoaiThongBao.Ra, NoiDungCong.BamNham(bienSo), new DichThongBao(HanhDongThongBao.XuLyCongRa, luot.Id), ct);
+            }, log);
+        });
+}
+
+/// <summary>
+/// Bảo vệ cổng ra đã giữ xe nghi mất và đưa về bãi: ghi giờ, ghi nhật ký cổng kèm tài khoản bấm, báo chủ xe.
+/// Xe vẫn nghi mất nên không ai lấy ra được; bảo vệ KHÔNG tự bỏ nghi mất. Bấm lại thì bỏ qua, không báo trùng.
+/// </summary>
+public class GiuXeNghiMatUseCase(ICongRaVaoRepository repo, IGoiChoModule goiCho, IThongBaoModule thongBao, IClock clock,
+                                  ILogger<GiuXeNghiMatUseCase>? log = null)
+{
+    public Task ThucHienAsync(int baoVeId, int luotGuiId, CancellationToken ct = default) =>
+        ThuLai.ChayAsync(repo, async () =>
+        {
+            var luot = await repo.TimLuotAsync(luotGuiId, ct)
+                       ?? throw new LoiNghiepVu(LoaiLoi.KhongTimThay, "KHONG_TIM_THAY_LUOT", "Không tìm thấy lượt gửi.");
+            var bayGio = clock.BayGio;
+            if (!luot.GiuXe(bayGio)) return;
+            var xe = (await goiCho.LayTinhTrangXeAsync(new[] { luot.XeId }, ct)).GetValueOrDefault(luot.XeId);
+            var bienSo = xe?.BienSo ?? $"#{luot.XeId}";
+            repo.Them(SuKienCong.TuChoiXe(SuKienCong.Ra, bienSo, null, luot.Id, "Bảo vệ đã giữ xe nghi mất, đưa về bãi", baoVeId, bayGio));
+            await repo.LuuAsync(ct);
+            if (xe is null) return;
+            await BaoSauKhiLuu.ChayAsync(() => thongBao.GuiAsync(xe.ChuXeId, LoaiThongBao.NghiMat, NoiDungCong.DaGiuXe(bienSo, bayGio),
+                new DichThongBao(HanhDongThongBao.XemLuot, luot.Id), ct), log);
+        });
+}
+
+/// <summary>
+/// Chủ xe báo "Xe đã an toàn, bỏ nghi mất" sau khi bảo vệ đã giữ xe (không giới hạn 60 giây như "Tôi bấm nhầm").
+/// Chỉ đúng chủ xe, người được chia sẻ xe cũng không. Cổng KHÔNG mở: lần lấy xe sau vẫn hỏi chủ xe như thường.
+/// </summary>
+public class BoNghiMatUseCase(ICongRaVaoRepository repo, IGoiChoModule goiCho, IThongBaoModule thongBao,
+                              ILogger<BoNghiMatUseCase>? log = null)
+{
+    public Task ThucHienAsync(int taiKhoanId, int luotGuiId, CancellationToken ct = default) =>
+        ThuLai.ChayAsync(repo, async () =>
+        {
+            var luot = await repo.TimLuotAsync(luotGuiId, ct);
+            var xe = luot is null ? null : (await goiCho.LayTinhTrangXeAsync(new[] { luot.XeId }, ct)).GetValueOrDefault(luot.XeId);
+            if (luot is null || xe is null || xe.ChuXeId != taiKhoanId)
+                throw new LoiNghiepVu(LoaiLoi.KhongTimThay, "KHONG_TIM_THAY_LUOT", "Không tìm thấy lượt gửi.");
+            luot.BoNghiMatSauKhiGiu();
+            await repo.LuuAsync(ct);
+            await BaoSauKhiLuu.ChayAsync(() => thongBao.GuiChoMoiAdminAsync(LoaiThongBao.Ra, NoiDungCong.BoNghiMat(xe.BienSo),
+                new DichThongBao(HanhDongThongBao.XuLyCongRa, luot.Id), ct), log);
         });
 }
 

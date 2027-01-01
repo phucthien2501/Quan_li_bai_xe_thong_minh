@@ -36,12 +36,12 @@ public class SuKienCong
     /// <summary>Admin mở barrier thủ công (UC-A10): bắt buộc lý do (CHECK CK_skc_ly_do).</summary>
     public static SuKienCong MoTay(string loai, string? bienSo, int? luotGuiId, string lyDo, int adminId, DateTime luc) =>
         new() { Loai = loai, BienSo = CatBienSo(bienSo), DoTinCay = 1m, LuotGuiId = luotGuiId, KetQua = ChoQua,
-                LyDo = Cat("Admin mở tay: " + lyDo), AdminId = adminId, ThoiGian = luc };
+                LyDo = Cat("Mở tay tại cổng: " + lyDo), AdminId = adminId, ThoiGian = luc };
 
     /// <summary>Admin mở tay cổng VÀO (sửa biển số / chế độ thủ công): lượt gửi mới chưa có Id.</summary>
     public static SuKienCong MoTayVao(string bienSo, LuotGui luot, string lyDo, int adminId, DateTime luc) =>
         new() { Loai = Vao, BienSo = CatBienSo(bienSo), DoTinCay = 1m, Luot = luot, KetQua = ChoQua,
-                LyDo = Cat("Admin xác nhận: " + lyDo), AdminId = adminId, ThoiGian = luc };
+                LyDo = Cat("Xác nhận tại cổng: " + lyDo), AdminId = adminId, ThoiGian = luc };
 
     private static string Cat(string s) => s.Length > 255 ? s[..255] : s;
 

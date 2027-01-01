@@ -1,0 +1,6 @@
+/* Khung màn hình của tài khoản trực một khu / một cổng: kín màn hình, không menu, chữ đủ to để nhìn từ xa. */
+.tram { min-height: 100vh; background: var(--nen); color: var(--chu); }
+.tram-dau { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 24px; background: var(--the); border-bottom: 1px solid var(--vien); }
+.tram-dau h1 { margin: 0; font-size: 1.7rem; }
+.tram-gio { margin-left: auto; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.tram main { padding: 16px 24px 24px; }

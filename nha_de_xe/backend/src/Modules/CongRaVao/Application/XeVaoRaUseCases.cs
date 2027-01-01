@@ -225,6 +225,11 @@ public class XeRaUseCase
                     $"Chờ thanh toán phí quá hạn {NoiDungCong.Tien(await _goiCho.LaySoTienNoAsync(xe.XeId, ct))} đ trên ứng dụng",
                     luot.Id, XeId: xe.XeId, ChoThanhToan: true, ThoiGianVao: luot.ThoiGianVao, CoAnhVao: luot.AnhVao is not null);
 
+        // Đã có người bấm "Không phải tôi": giữ xe. Không xin xác nhận lại, để người khác dùng chung xe không mở được; chỉ bảo vệ mở tay.
+        if (luot.TrangThai == TrangThaiLuot.NghiMat)
+            return await TuChoi(xe.BienSo, nd.DoTinCay, luot.Id, "Chủ xe báo không phải mình cho lấy xe (nghi mất)", bayGio, ct)
+                with { NghiMat = true, XeId = xe.XeId, ThoiGianVao = luot.ThoiGianVao, CoAnhVao = luot.AnhVao is not null };
+
         // Xe đứng lâu trước camera: trả về đúng yêu cầu đang chờ, không tạo thêm, không gửi thêm thông báo (idempotent)
         var dangCho = await _repo.TimYeuCauDangChoAsync(luot.Id, ct);
         if (dangCho is not null)

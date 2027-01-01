@@ -1,13 +1,13 @@
 import type { KhuCho } from './models';
 
 /**
- * Khu trên ảnh "Phương án bố trí bãi đỗ xe" (so-do-bai.png): 3 khu XE MÁY (R, S, Hầm) và 17 khu Ô TÔ (A–Q, mỗi dãy chữ là một khu).
+ * Khu trên ảnh "Phương án bố trí bãi đỗ xe" (so-do-bai.png): 4 khu XE MÁY (R, S, B1, B2) và 17 khu Ô TÔ (A–Q, mỗi dãy chữ là một khu).
  * Toạ độ x, y tính theo % chiều rộng / chiều cao ảnh, nên ảnh co giãn vẫn đúng chỗ. Muốn dời chấm thì sửa ở đây,
  * và sửa nút cùng mã trong backend/src/Modules/BaiXe/Application/BanDo/do-thi-ban-do.json để đường đi khớp chấm.
- * Hầm B1/B2 là MỘT khu: camera đặt ở lối xuống chung, không biết xe xuống tầng nào.
+ * B1, B2 là hai tầng hầm, mỗi tầng một khu riêng (V036): số chỗ, camera, tài khoản bảo vệ riêng; chung lối xuống.
  * Ô tô định vị mức khu như xe máy (camera hướng vào / hướng ra của khu); chưa định vị tới từng ô.
  */
-export type MaXeMay = 'R' | 'S' | 'HAM';
+export type MaXeMay = 'R' | 'S' | 'B1' | 'B2';
 export type MaOTo = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'J' | 'K' | 'L' | 'M' | 'N' | 'O' | 'P' | 'Q';
 export type MaSoDo = MaXeMay | MaOTo;
 export type LoaiTrenSoDo = 'XE_MAY' | 'O_TO';
@@ -21,7 +21,8 @@ export const LOAI_XE_MAY = 2;
 export const KHU_XE_MAY_TREN_SO_DO: readonly KhuTrenSoDo[] = [
   { ma: 'R', loai: 'XE_MAY', nhan: 'R', ten: 'R – Xe máy', x: 47.6, y: 27.2 },
   { ma: 'S', loai: 'XE_MAY', nhan: 'S', ten: 'S – Xe máy', x: 85, y: 27.8 },
-  { ma: 'HAM', loai: 'XE_MAY', nhan: 'Hầm', ten: 'Hầm để xe máy B1/B2', x: 66.9, y: 62 },
+  { ma: 'B1', loai: 'XE_MAY', nhan: 'B1', ten: 'B1 – Hầm xe máy', x: 66.9, y: 54 },
+  { ma: 'B2', loai: 'XE_MAY', nhan: 'B2', ten: 'B2 – Hầm xe máy', x: 66.9, y: 69 },
 ];
 
 /** Giữa các vạch đỗ của từng dãy chữ trên ảnh (cùng toạ độ với nút KHU_A… trong do-thi-ban-do.json). */
@@ -64,7 +65,7 @@ export const loaiCuaKhu = (k: Pick<KhuCho, 'loaiXeId'>): LoaiTrenSoDo => (k.loai
 
 /**
  * Khu trong DB ứng với chấm nào trên ảnh. Ưu tiên cột ma_so_do (backend trả maSoDo); khi chưa có thì suy theo tên:
- * xe máy "Khu R" / "R" → R, "Khu S" → S, tên có chữ "hầm" → HAM; ô tô "Khu A" / "A" / "Khu C (ô tô)" → A, C…
+ * xe máy "Khu R" / "R" → R, "Khu S" → S, "Khu B1" → B1; ô tô "Khu A" / "A" / "Khu C (ô tô)" → A, C…
  * Mã phải đúng loại xe của khu (khu xe máy mang mã A không lên chấm ô tô). Khu không có trên ảnh → null.
  */
 export function maSoDoCua(k: KhuCho): MaSoDo | null {
@@ -77,12 +78,11 @@ export function maSoDoCua(k: KhuCho): MaSoDo | null {
     const chu = /^(?:khu\s+)?([a-q])(?:\s*[-–]?\s*\(?\s*ô\s*tô\s*\)?)?$/i.exec(ten)?.[1].toUpperCase();
     return chu ? (chu as MaOTo) : null;
   }
-  const chu = /^(?:khu\s+)?([rs])(?:\s*[-–]\s*xe\s*máy)?$/i.exec(ten)?.[1].toUpperCase();
-  if (chu === 'R' || chu === 'S') return chu;
-  return /hầm/i.test(ten) ? 'HAM' : null;
+  const chu = /^(?:khu\s+)?(r|s|b1|b2)(?:\s*[-–]\s*xe\s*máy)?$/i.exec(ten)?.[1].toUpperCase();
+  return chu ? (chu as MaXeMay) : null;
 }
 
-/** Chỉ mã xe máy (R, S, HAM); khu ô tô → null. Dùng cho dữ liệu giả của màn hình chỉ đường. */
+/** Chỉ mã xe máy (R, S, B1, B2); khu ô tô → null. Dùng cho dữ liệu giả của màn hình chỉ đường. */
 export function maXeMayCua(k: KhuCho): MaXeMay | null {
   const ma = maSoDoCua(k);
   return ma && MA_XE_MAY.includes(ma) ? (ma as MaXeMay) : null;
@@ -99,7 +99,7 @@ export function ghepKhuTrenSoDo(ds: KhuCho[] | undefined): Map<MaSoDo, KhuCho> {
   return m;
 }
 
-/** Các khu có trên bản đồ theo thứ tự chấm (xe máy R, S, Hầm rồi ô tô A–Q). loai: chỉ lấy một loại xe. */
+/** Các khu có trên bản đồ theo thứ tự chấm (xe máy R, S, B1, B2 rồi ô tô A–Q). loai: chỉ lấy một loại xe. */
 export function khuTrenSoDo(ds: KhuCho[] | undefined, loai?: LoaiTrenSoDo): KhuCho[] {
   const m = ghepKhuTrenSoDo(ds);
   return KHU_TREN_SO_DO.filter((c) => !loai || c.loai === loai).map((c) => m.get(c.ma)).filter((k): k is KhuCho => !!k);

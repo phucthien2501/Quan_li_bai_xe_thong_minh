@@ -11,6 +11,8 @@ public interface INhomRepository
     Task<IReadOnlyList<YeuCauDto>> LayYeuCauCuaAsync(int taiKhoanId, CancellationToken ct);
     /// <summary>Người xin tự huỷ yêu cầu CÒN CHỜ DUYỆT của chính mình (xoá dòng). Trả số dòng đã xoá (0: không có / đã xử lý).</summary>
     Task<int> XoaYeuCauChoDuyetAsync(int taiKhoanId, int yeuCauId, CancellationToken ct);
+    /// <summary>Xoá mọi yêu cầu tham gia của một người, kể cả đã xử lý (khi xoá tài khoản).</summary>
+    Task XoaMoiYeuCauAsync(int taiKhoanId, CancellationToken ct);
     void Them(Nhom nhom);
     void Xoa(Nhom nhom);
     Task LuuAsync(CancellationToken ct);

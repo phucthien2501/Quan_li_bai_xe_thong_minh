@@ -11,6 +11,13 @@ export interface XeTrongBaiTrangChu {
   trangThaiLuot: TrangThaiLuot | null;
 }
 
+/** Lượt gửi đang mở (chưa có giờ ra) mới nhất của một xe. lichSu null: chưa tải được. */
+export function luotDangMo(lichSu: LuotGui[] | null | undefined, xeId: number): LuotGui | undefined {
+  return (lichSu ?? [])
+    .filter((l) => l.xeId === xeId && l.thoiGianRa === null && l.trangThai !== 'DA_RA')
+    .sort((a, b) => moc(b.thoiGianVao) - moc(a.thoiGianVao))[0];
+}
+
 const moc = (s: string | null) => docNgay(s)?.getTime() ?? 0;
 
 /**
@@ -22,9 +29,7 @@ export function ghepXeTrongBai(xe: XeTimXe[], lichSu: LuotGui[] | null): XeTrong
   return xe
     .filter((x) => x.trongBai)
     .map((x) => {
-      const luot = (lichSu ?? [])
-        .filter((l) => l.xeId === x.xeId && l.thoiGianRa === null && l.trangThai !== 'DA_RA')
-        .sort((a, b) => moc(b.thoiGianVao) - moc(a.thoiGianVao))[0];
+      const luot = luotDangMo(lichSu, x.xeId);
       return {
         xeId: x.xeId,
         bienSo: x.bienSo,

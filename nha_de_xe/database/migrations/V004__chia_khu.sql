@@ -49,16 +49,17 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UX_camera_loi_vao_moi_khu
     CREATE UNIQUE INDEX UX_camera_loi_vao_moi_khu ON dbo.camera(khu_vuc_id) WHERE vai_tro = 'LOI_VAO_KHU';
 GO
 
-/* 3. Nguồn vị trí CAMERA_KHU (camera lối vào khu ghi xe vào / ra khu) */
+/* 3. Nguồn vị trí CAMERA_KHU (camera lối vào khu ghi xe vào / ra khu), CAMERA_O (V030: camera ô đỗ khu ô tô).
+      Khối này tạo lại ràng buộc mỗi lần chạy nên phải có đủ mọi nguồn, thiếu thì lần khởi động sau báo lỗi. */
 IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_lg_vi_tri_nguon')
     ALTER TABLE dbo.luot_gui DROP CONSTRAINT CK_lg_vi_tri_nguon;
 ALTER TABLE dbo.luot_gui ADD CONSTRAINT CK_lg_vi_tri_nguon
-    CHECK (vi_tri_nguon IS NULL OR vi_tri_nguon IN ('QUET', 'CAMERA_KHU', 'NGUOI_DUNG', 'ADMIN'));
+    CHECK (vi_tri_nguon IS NULL OR vi_tri_nguon IN ('QUET', 'CAMERA_KHU', 'CAMERA_O', 'NGUOI_DUNG', 'ADMIN'));
 GO
 IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name = 'CK_vtx_nguon')
     ALTER TABLE dbo.vi_tri_xe DROP CONSTRAINT CK_vtx_nguon;
 ALTER TABLE dbo.vi_tri_xe ADD CONSTRAINT CK_vtx_nguon
-    CHECK (nguon IN ('QUET', 'CAMERA_KHU', 'NGUOI_DUNG', 'ADMIN'));
+    CHECK (nguon IN ('QUET', 'CAMERA_KHU', 'CAMERA_O', 'NGUOI_DUNG', 'ADMIN'));
 GO
 
 /* 4. Hướng đi qua lối vào khu */

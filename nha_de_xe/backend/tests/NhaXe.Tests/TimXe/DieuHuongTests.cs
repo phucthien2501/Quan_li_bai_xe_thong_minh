@@ -15,12 +15,12 @@ namespace NhaXe.Tests.TimXe;
 /// <summary>
 /// Điều hướng trong bãi (mục 2.6): chọn khu, đổi khu đích, đi sai khu, kết thúc phiên qua camera khu / hết hạn / ra cổng,
 /// Dijkstra trên đồ thị mốc thật (do-thi-ban-do.json).
-/// Bãi giả: Khu R (id 10, 10 chỗ, 50 m), Hầm (12, 20 chỗ, 90 m), Khu S (11, 5 chỗ, 120 m). Camera VÀO = 100 + id, RA = 200 + id.
+/// Bãi giả: Khu R (id 10, 10 chỗ, 50 m), B1 (12, 20 chỗ, 90 m), Khu S (11, 5 chỗ, 120 m). Camera VÀO = 100 + id, RA = 200 + id.
 /// Xe 2 "29B112345" xe máy của tài khoản 2; xe 1 "30A12345" ô tô của tài khoản 2.
 /// </summary>
 public class DieuHuongTests
 {
-    private const int R = 10, S = 11, HAM = 12;
+    private const int R = 10, S = 11, B1 = 12, B2 = 13;
     private readonly FakeClock _clock = new() { BayGio = new DateTime(2026, 11, 18, 8, 0, 0) };
     private readonly FakeBaiXeModule _bai = new();
     private readonly FakeCongRaVaoModule _cong = new();
@@ -31,9 +31,9 @@ public class DieuHuongTests
 
     public DieuHuongTests()
     {
-        _bai.Khu.AddRange([new(R, "Khu R", 2, 10, 50, "R"), new(S, "Khu S", 2, 5, 120, "S"), new(HAM, "Hầm xe máy B1/B2", 2, 20, 90, "HAM"),
+        _bai.Khu.AddRange([new(R, "Khu R", 2, 10, 50, "R"), new(S, "Khu S", 2, 5, 120, "S"), new(B1, "Khu B1", 2, 20, 90, "B1"),
                            new(1, "Khu A", 1, 4, null)]);
-        foreach (var k in new[] { R, S, HAM })
+        foreach (var k in new[] { R, S, B1 })
             _bai.Camera.AddRange([new(100 + k, k, $"CAM-{k}-VAO", "KHU_VAO", true), new(200 + k, k, $"CAM-{k}-RA", "KHU_RA", true)]);
         var han = _clock.BayGio.AddDays(9);
         _goiCho.Xe[1] = new(1, "30A12345", 1, "O_TO", 2, han, 0, 0);
@@ -73,29 +73,29 @@ public class DieuHuongTests
     [Fact]
     public void ChonKhu_GanNhatTrongCacKhuConNhieu()
     {
-        var ds = new QuyTacKhu.UngVienKhu[] { new(HAM, 20, 15, 90), new(R, 10, 9, 50), new(S, 5, 5, 120) };
+        var ds = new QuyTacKhu.UngVienKhu[] { new(B1, 20, 15, 90), new(R, 10, 9, 50), new(S, 5, 5, 120) };
         Assert.Equal(R, QuyTacKhu.ChonKhu(ds));
     }
 
     [Fact]
     public void ChonKhu_KhuGanNhatChiSapDay_ChonKhuConNhieuXaHon()
     {
-        // R gần nhất nhưng chỉ còn 2/10 (= 20%: Sắp đầy) → bỏ qua, lấy Hầm (Còn nhiều)
-        var ds = new QuyTacKhu.UngVienKhu[] { new(R, 10, 2, 50), new(HAM, 20, 15, 90) };
-        Assert.Equal(HAM, QuyTacKhu.ChonKhu(ds));
+        // R gần nhất nhưng chỉ còn 2/10 (= 20%: Sắp đầy) → bỏ qua, lấy B1 (Còn nhiều)
+        var ds = new QuyTacKhu.UngVienKhu[] { new(R, 10, 2, 50), new(B1, 20, 15, 90) };
+        Assert.Equal(B1, QuyTacKhu.ChonKhu(ds));
     }
 
     [Fact]
     public void ChonKhu_KhongKhuNaoConNhieu_ChonKhuConNhieuChoNhat()
     {
-        var ds = new QuyTacKhu.UngVienKhu[] { new(R, 100, 10, 50), new(S, 100, 20, 120), new(HAM, 100, 15, 90) };
+        var ds = new QuyTacKhu.UngVienKhu[] { new(R, 100, 10, 50), new(S, 100, 20, 120), new(B1, 100, 15, 90) };
         Assert.Equal(S, QuyTacKhu.ChonKhu(ds)); // cả ba ≤ 20%: S còn nhiều chỗ nhất dù xa nhất
     }
 
     [Fact]
     public async Task ChonKhu_TatCaDay_KhongChiDuong_BaoNguoiDungHetCho()
     {
-        XeKhacDangDo(R, 10); XeKhacDangDo(S, 5); XeKhacDangDo(HAM, 20);
+        XeKhacDangDo(R, 10); XeKhacDangDo(S, 5); XeKhacDangDo(B1, 20);
         await VaoCong(2, 10);
         Assert.Empty(_repo.Giu);
         Assert.Contains(_tb.DaGui, t => t.TaiKhoanId == 2 && t.NoiDung.Contains("bãi xe máy đã hết chỗ"));
@@ -113,7 +113,7 @@ public class DieuHuongTests
         await VaoCong(2, 10);
         await VaoCong(3, 11);
         Assert.Equal(R, _repo.Giu.Single(g => g.LuotGuiId == 10).KhuId);
-        Assert.Equal(HAM, _repo.Giu.Single(g => g.LuotGuiId == 11).KhuId); // R còn 1 chỗ nhưng đã giữ cho xe trước
+        Assert.Equal(B1, _repo.Giu.Single(g => g.LuotGuiId == 11).KhuId); // R còn 1 chỗ nhưng đã giữ cho xe trước
     }
 
     [Fact]
@@ -150,7 +150,7 @@ public class DieuHuongTests
     public void DoThiThat_DuongToiHam_DiTrucChinhQuaX1VaH1_RoiReVaoLoiHam()
     {
         var g = DoThiBanDo.MacDinh;
-        var (nut, canh) = g.ChoBaiXe(new Dictionary<string, int> { ["R"] = R, ["S"] = S, ["HAM"] = HAM });
+        var (nut, canh) = g.ChoBaiXe(new Dictionary<string, int> { ["R"] = R, ["S"] = S, ["B1"] = B1, ["B2"] = B2 });
         var cong = nut[0];
         Assert.Equal("Cổng vào X", cong.Ten);
         var (kc, truoc) = DuongNganNhat.Tinh(cong.Id, canh);
@@ -158,13 +158,14 @@ public class DieuHuongTests
             .Select(id => g.CacNut.Single(n => n.Id == id).Ma).ToArray();
         // Nút rẽ vào khu ô tô (DUONG_*) nằm thẳng hàng trên đường cũ: đường xe máy chỉ thêm điểm, không đổi hướng
         Assert.Equal(["CONG_X", "DUONG_C", "DUONG_D", "NGA_BA_X1", "GOC_TRUC", "DUONG_FJ", "TRUC_GIUA", "DUONG_K", "DUONG_G", "DUONG_H",
-                      "RE_HAM", "LOI_HAM", "KHU_HAM"], Ma(HAM));
+                      "RE_HAM", "LOI_HAM", "KHU_B1"], Ma(B1));
+        Assert.Equal([.. Ma(B1)[..^1], "KHU_B2"], Ma(B2)); // chung lối xuống hầm, không đi xuyên qua B1
         Assert.Equal(["CONG_X", "DUONG_C", "DUONG_D", "NGA_BA_X1", "GOC_TREN", "DUONG_R", "DAU_R", "KHU_R"], Ma(R));
         Assert.Equal("KHU_S", Ma(S)[^1]);
         double Met(int khu) => kc[nut.Single(n => n.KhuId == khu).Id];
-        Assert.True(Met(R) < Met(HAM) && Met(HAM) < Met(S), $"R {Met(R)} m, Hầm {Met(HAM)} m, S {Met(S)} m");
+        Assert.True(Met(R) < Met(B1) && Met(B1) < Met(B2) && Met(B2) < Met(S), $"R {Met(R)} m, B1 {Met(B1)} m, B2 {Met(B2)} m, S {Met(S)} m");
         // Thêm khu ô tô không làm dài đường tới khu xe máy (số mét như trước khi có V017)
-        Assert.Equal((202.5, 299.1, 377.3), (Math.Round(Met(R), 1), Math.Round(Met(HAM), 1), Math.Round(Met(S), 1)));
+        Assert.Equal((202.5, 282.7, 313.4, 377.3), (Math.Round(Met(R), 1), Math.Round(Met(B1), 1), Math.Round(Met(B2), 1), Math.Round(Met(S), 1)));
         Assert.All(nut, n => Assert.InRange(n.X, 0, 1));
     }
 
@@ -172,7 +173,7 @@ public class DieuHuongTests
     public void DoThiThat_DuongRa_TuMoiKhuToiCongRaY_QuaGocDayO()
     {
         var g = DoThiBanDo.MacDinh;
-        var (nut, canh) = g.ChoBaiXe(new Dictionary<string, int> { ["R"] = R, ["S"] = S, ["HAM"] = HAM });
+        var (nut, canh) = g.ChoBaiXe(new Dictionary<string, int> { ["R"] = R, ["S"] = S, ["B1"] = B1, ["B2"] = B2 });
         var ra = Assert.Single(nut, n => n.LaCongRa);
         Assert.Equal("Cổng ra Y", ra.Ten);
         Assert.Null(ra.KhuId);
@@ -183,7 +184,8 @@ public class DieuHuongTests
             return DuongNganNhat.Duong(dau.Id, ra.Id, truoc)!.Select(id => g.CacNut.Single(n => n.Id == id).Ma).ToArray();
         }
         string[] cuoi = ["TRUC_DONG", "DUONG_I", "GOC_O", "DUONG_O", "GOC_PQ", "DOC_TN", "GOC_RA", "LEN_RA", "CONG_Y"];
-        Assert.Equal(["KHU_HAM", "LOI_HAM", "RE_HAM", .. cuoi], Ma(HAM));
+        Assert.Equal(["KHU_B1", "LOI_HAM", "RE_HAM", .. cuoi], Ma(B1));
+        Assert.Equal(["KHU_B2", "LOI_HAM", "RE_HAM", .. cuoi], Ma(B2));
         Assert.Equal(["KHU_S", "DAU_S", "DOC_S", .. cuoi], Ma(S));
         Assert.Equal(["KHU_R", "DAU_R", "DUONG_R", "GOC_TREN", "GOC_TRUC", "DUONG_FJ", "TRUC_GIUA", "DUONG_K", "DUONG_G", "DUONG_H", "RE_HAM", .. cuoi], Ma(R));
         // Cổng vào X đánh dấu "cong": "VAO", Cổng ra Y "cong": "RA"
@@ -215,15 +217,16 @@ public class DieuHuongTests
         Assert.True(Met("C") < Met("D") && Met("D") < Met("F") && Met("F") < Met("P"));
     }
 
-    /// <summary>BaiXeModule chạy trên đồ thị thật (do-thi-ban-do.json): mỗi khu R / S / Hầm ra Cổng ra Y, đúng thứ tự nút và số mét.</summary>
+    /// <summary>BaiXeModule chạy trên đồ thị thật (do-thi-ban-do.json): mỗi khu R / S / B1 / B2 ra Cổng ra Y, đúng thứ tự nút và số mét.</summary>
     [Theory]
     [InlineData(R, new[] { "KHU_R", "DAU_R", "DUONG_R", "GOC_TREN", "GOC_TRUC", "DUONG_FJ", "TRUC_GIUA", "DUONG_K", "DUONG_G", "DUONG_H", "RE_HAM" })]
     [InlineData(S, new[] { "KHU_S", "DAU_S", "DOC_S" })]
-    [InlineData(HAM, new[] { "KHU_HAM", "LOI_HAM", "RE_HAM" })]
+    [InlineData(B1, new[] { "KHU_B1", "LOI_HAM", "RE_HAM" })]
+    [InlineData(B2, new[] { "KHU_B2", "LOI_HAM", "RE_HAM" })]
     public async Task BaiXeModule_DoThiThat_TimDuongRa_TuMoiKhu_DungThuTuNut(int khu, string[] dau)
     {
         var g = DoThiBanDo.MacDinh;
-        var (nut, canh) = g.ChoBaiXe(new Dictionary<string, int> { ["R"] = R, ["S"] = S, ["HAM"] = HAM });
+        var (nut, canh) = g.ChoBaiXe(new Dictionary<string, int> { ["R"] = R, ["S"] = S, ["B1"] = B1, ["B2"] = B2 });
         var q = new FakeCauHinhBaiQuery();
         q.Nut.AddRange(nut); q.Canh.AddRange(canh);
         var d = (await new BaiXeModule(null!, q, new FakeClock()).TimDuongRaAsync(khu))!;
@@ -317,15 +320,15 @@ public class DieuHuongTests
     public async Task CameraVaoKhuKhacConCho_ToiKhuKhac_ChapNhan_NhaSuat_GhiLanDiSai()
     {
         await VaoCong(2, 10);
-        var kq = await Camera().ThucHienAsync(100 + HAM, "29B112345", null, null);
+        var kq = await Camera().ThucHienAsync(100 + B1, "29B112345", null, null);
         Assert.Equal(KetQuaCamera.DaGhi, kq.KetQua);
-        Assert.Equal(HAM, _cong.TheoXe[2].ViTriKhuId);                     // tin camera: xe ở Hầm (+1 ở Hầm)
+        Assert.Equal(B1, _cong.TheoXe[2].ViTriKhuId);                     // tin camera: xe ở B1 (+1 ở B1)
         var p = (await Phien())!;
-        Assert.Equal((TrangThaiPhien.ToiKhuKhac, HAM, R), (p.TrangThai, p.KhuThucTe!.Id, p.KhuDich.Id));
+        Assert.Equal((TrangThaiPhien.ToiKhuKhac, B1, R), (p.TrangThai, p.KhuThucTe!.Id, p.KhuDich.Id));
         var muc = await Muc().ThucHienAsync();
         Assert.Equal((0, 10), (muc.Single(k => k.Id == R).SoGiu, muc.Single(k => k.Id == R).ConLai)); // nhả suất ở R
         var sai = Assert.Single(_repo.DiSai);
-        Assert.Equal((R, HAM, false, 2), (sai.KhuChiDinhId, sai.KhuThucTeId, sai.KhuDay, sai.ChuXeId));
+        Assert.Equal((R, B1, false, 2), (sai.KhuChiDinhId, sai.KhuThucTeId, sai.KhuDay, sai.ChuXeId));
         Assert.Contains(_tb.DaGui, t => t.TaiKhoanId == 2 && t.NoiDung.Contains("khác khu được chỉ định Khu R"));
         Assert.Equal(1, (await new LayDiSaiKhuUseCase(_repo, _bai).ThucHienAsync()).TheoChuXe.Single(d => d.ChuXeId == 2).SoLan);
     }
@@ -398,13 +401,13 @@ public class DieuHuongTests
         await VaoCong(2, 10);
         var han = _repo.Giu.Single().HetHanLuc;
         _clock.BayGio = _clock.BayGio.AddMinutes(2);
-        var p = await DoiKhu().ThucHienAsync(2, HAM);
-        Assert.Equal((HAM, R, han, TrangThaiPhien.DangDan), (p.KhuDich.Id, p.KhuGoiYId, p.HetHanLuc, p.TrangThai));
+        var p = await DoiKhu().ThucHienAsync(2, B1);
+        Assert.Equal((B1, R, han, TrangThaiPhien.DangDan), (p.KhuDich.Id, p.KhuGoiYId, p.HetHanLuc, p.TrangThai));
         Assert.NotNull(p.Duong);
         var muc = await Muc().ThucHienAsync();
-        Assert.Equal((0, 1), (muc.Single(k => k.Id == R).SoGiu, muc.Single(k => k.Id == HAM).SoGiu));
+        Assert.Equal((0, 1), (muc.Single(k => k.Id == R).SoGiu, muc.Single(k => k.Id == B1).SoGiu));
 
-        await Camera().ThucHienAsync(100 + HAM, "29B112345", null, null);
+        await Camera().ThucHienAsync(100 + B1, "29B112345", null, null);
         Assert.Equal(TrangThaiPhien.DaToi, (await Phien())!.TrangThai); // khu tự chọn là khu đích chính thức
         Assert.Empty(_repo.DiSai);
     }
@@ -425,17 +428,17 @@ public class DieuHuongTests
     {
         await VaoCong(2, 10);
         await Camera().ThucHienAsync(100 + R, "29B112345", null, null); // đã tới
-        Assert.Equal("PHIEN_DA_KET_THUC", (await Assert.ThrowsAsync<LoiNghiepVu>(() => DoiKhu().ThucHienAsync(2, HAM))).Ma);
+        Assert.Equal("PHIEN_DA_KET_THUC", (await Assert.ThrowsAsync<LoiNghiepVu>(() => DoiKhu().ThucHienAsync(2, B1))).Ma);
 
         var g = GiuChoKhu.Tao(1, R, _clock.BayGio, 5);
-        Assert.Equal("PHIEN_DA_KET_THUC", Assert.Throws<LoiNghiepVu>(() => g.DoiKhuDich(HAM, _clock.BayGio.AddMinutes(6))).Ma); // quá hạn
+        Assert.Equal("PHIEN_DA_KET_THUC", Assert.Throws<LoiNghiepVu>(() => g.DoiKhuDich(B1, _clock.BayGio.AddMinutes(6))).Ma); // quá hạn
     }
 
     [Fact]
     public async Task DuongDiChiDoc_KhongTaoPhien()
     {
-        var d = await new LayDuongDiUseCase(_bai).ThucHienAsync(HAM);
-        Assert.Equal(HAM, d.DenKhuId);
+        var d = await new LayDuongDiUseCase(_bai).ThucHienAsync(B1);
+        Assert.Equal(B1, d.DenKhuId);
         Assert.Empty(_repo.Giu);
     }
 
@@ -474,7 +477,7 @@ public class DieuHuongTests
         Assert.Null(await XeRa()); // quá 15 phút
 
         _clock.BayGio = _clock.BayGio.AddMinutes(-10);
-        await Camera().ThucHienAsync(100 + HAM, "29B112345", null, null);
+        await Camera().ThucHienAsync(100 + B1, "29B112345", null, null);
         Assert.Null(await XeRa()); // đã vào khu khác
 
         _cong.TheoXe.Remove(2);
@@ -502,9 +505,9 @@ public class DieuHuongTests
     [Fact]
     public async Task TimDuongRa_XeDangOKhu_TraDuongTuKhuDo_KhongGhiGi()
     {
-        _cong.CoXeTrongBai(2, 10, HAM);
+        _cong.CoXeTrongBai(2, 10, B1);
         var d = await DuongRaXe().ThucHienAsync(2, null);
-        Assert.Equal((HAM, 30d), (d.TuKhuId, d.TongMet));
+        Assert.Equal((B1, 30d), (d.TuKhuId, d.TongMet));
         Assert.Equal("Cổng ra Y", d.Diem[^1].Ten);
         Assert.Empty(_cong.DaGhiViTri);
         Assert.Empty(_repo.Giu);

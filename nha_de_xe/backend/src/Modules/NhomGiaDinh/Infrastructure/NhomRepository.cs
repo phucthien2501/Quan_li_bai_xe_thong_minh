@@ -26,6 +26,7 @@ public class NhomRepository(NhomGiaDinhDbContext db) : INhomRepository
                 db.Nhoms.Where(n => n.Id == x.NhomId).Select(n => (int?)n.ChuNhomId).FirstOrDefault(), null)).ToListAsync(ct);
     public Task<int> XoaYeuCauChoDuyetAsync(int taiKhoanId, int yeuCauId, CancellationToken ct) =>
         db.YeuCaus.Where(x => x.Id == yeuCauId && x.TaiKhoanId == taiKhoanId && x.TrangThai == "CHO_DUYET").ExecuteDeleteAsync(ct);
+    public Task XoaMoiYeuCauAsync(int taiKhoanId, CancellationToken ct) => db.YeuCaus.Where(x => x.TaiKhoanId == taiKhoanId).ExecuteDeleteAsync(ct);
     public void Them(Nhom nhom) => db.Nhoms.Add(nhom);
     public void Xoa(Nhom nhom) => db.Nhoms.Remove(nhom);
     public Task LuuAsync(CancellationToken ct) => db.SaveChangesAsync(ct);

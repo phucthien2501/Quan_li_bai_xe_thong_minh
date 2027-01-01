@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, Vibration, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AnhCongRa } from '@/modules/cong-ra-vao/components/AnhCongRa';
 import { VongDemNguoc } from '@/modules/cong-ra-vao/components/VongDemNguoc';
 import { mocHetTheoMay, soGiayCon } from '@/modules/cong-ra-vao/demNguoc';
 import type { YeuCauXacNhan } from '@/modules/cong-ra-vao/models';
@@ -18,7 +19,7 @@ type DaTraLoi = 'dong-y' | 'tu-choi' | null;
 /**
  * Xác nhận xe ra (giống 2FA), mở đè lên mọi màn khi RaVaoProvider thấy yêu cầu mới.
  * Đếm ngược từ soGiayConLai theo đồng hồ máy; mỗi lần tải lại (3 giây / SignalR) thì đồng bộ lại.
- * Ai được dùng xe trả lời trước thì có hiệu lực; người sau thấy "Đã được … xác nhận".
+ * Chủ xe xem ảnh ở cổng rồi bấm "Cho xe ra" / "Không phải tôi, giữ xe lại"; lỡ bấm giữ xe thì có "Tôi bấm nhầm" trong 60 giây.
  */
 export default function XacNhanRaScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -48,6 +49,7 @@ export default function XacNhanRaScreen() {
   const [daTraLoi, setDaTraLoi] = useState<DaTraLoi>(null);
   const [dangGui, setDangGui] = useState(false);
   const [loi, setLoi] = useState<string | null>(null);
+  const [daRutLai, setDaRutLai] = useState(false);
 
   useEffect(() => {
     danhDauDaMo(yeuCauId);
@@ -76,13 +78,22 @@ export default function XacNhanRaScreen() {
     }
   }
 
+  /** Bấm nhầm "Không phải tôi": gỡ nghi mất. Cổng không tự mở, máy ở cổng thấy lại xe sẽ hỏi lần nữa (màn mới tự bật). */
+  async function rutLai(id: number) {
+    if (dangGui) return;
+    setLoi(null); setDangGui(true);
+    try { await services.congRaVao.rutLaiKhongPhaiToi(id); setDaRutLai(true); }
+    catch (e) { setLoi(thongDiepLoi(e)); }
+    finally { setDangGui(false); void taiLai(); }
+  }
+
   function baoKhongPhaiToi() {
     Alert.alert(
-      'Không phải bạn?',
-      'Cổng sẽ không mở và quản lý bãi được báo ngay là có thể có người lấy nhầm / lấy trộm xe.',
+      'Giữ xe lại ở cổng?',
+      'Xe bị coi là nghi mất: bảo vệ giữ xe và quản lý bãi được báo ngay.',
       [
         { text: 'Huỷ', style: 'cancel' },
-        { text: 'Đúng, không phải tôi', style: 'destructive', onPress: () => void traLoi(false) },
+        { text: 'Đúng, giữ xe lại', style: 'destructive', onPress: () => void traLoi(false) },
       ],
     );
   }
@@ -101,13 +112,13 @@ export default function XacNhanRaScreen() {
         <Text style={s.nhan}>XE ĐANG Ở CỔNG RA</Text>
         {y ? <Text style={s.bienSo} accessibilityRole="header">{hienThiBienSo(y.bienSo)}</Text>
           : <Text style={s.bienSoCho}>{duLieu ? 'Không tìm thấy yêu cầu' : 'Đang tải…'}</Text>}
-        {y && <Text style={s.mo}>Xe của {y.tenChuXe}</Text>}
+        {y && conHoi && <AnhCongRa luotGuiId={y.luotGuiId} coAnh={!!y.coAnhRa} />}
 
         {y && <VongDemNguoc giay={daTraLoi ? 0 : giay} />}
 
         <KetQua
           coYeuCau={!!y} conHoi={conHoi} daTraLoi={daTraLoi} giay={giay} yMoi={yMoi}
-          tinKetThuc={!yMoi && luot && !daTraLoi ? tinYeuCauDaKetThuc(luot) : null}
+          daRutLai={daRutLai} tinKetThuc={!yMoi && luot && !daTraLoi ? tinYeuCauDaKetThuc(luot) : null}
           coDuLieu={!!duLieu}
         />
         {loi && <ThongBao loai="canh">{loi}</ThongBao>}
@@ -123,12 +134,17 @@ export default function XacNhanRaScreen() {
 
         {conHoi ? (
           <View style={s.khoi}>
-            <Text style={s.cauHoi}>Có phải bạn đang lấy xe không?</Text>
-            <Nut kieu="ok" nhan="Đúng là tôi" onPress={() => void traLoi(true)} dangGui={dangGui} style={s.nutLon} />
-            <Nut kieu="loi" nhan="Không phải tôi" onPress={baoKhongPhaiToi} tat={dangGui} style={s.nutLon} />
+            <Text style={s.cauHoi}>Bạn có cho xe ra không?</Text>
+            <Nut kieu="ok" nhan="Cho xe ra" onPress={() => void traLoi(true)} dangGui={dangGui} style={s.nutLon} />
+            <Nut kieu="loi" nhan="Không phải tôi, giữ xe lại" onPress={baoKhongPhaiToi} tat={dangGui} style={s.nutLon} />
           </View>
         ) : (
-          <Nut kieu="phu" nhan="Đóng" onPress={dong} style={s.nutLon} />
+          <View style={s.khoi}>
+            {!daRutLai && luot?.rutLaiYeuCauId === yeuCauId && (
+              <Nut nhan={`Tôi bấm nhầm (còn ${luot.rutLaiConGiay ?? 0} giây)`} onPress={() => void rutLai(yeuCauId)} dangGui={dangGui} style={s.nutLon} />
+            )}
+            <Nut kieu="phu" nhan="Đóng" onPress={dong} style={s.nutLon} />
+          </View>
         )}
       </ScrollView>
     </SafeAreaView>
@@ -136,12 +152,13 @@ export default function XacNhanRaScreen() {
 }
 
 /** Dòng trạng thái dưới vòng đếm ngược: đang hỏi / đã trả lời / người khác đã trả lời / hết giờ / đã kết thúc. */
-function KetQua({ coYeuCau, conHoi, daTraLoi, giay, yMoi, tinKetThuc, coDuLieu }: {
-  coYeuCau: boolean; conHoi: boolean; daTraLoi: DaTraLoi; giay: number; yMoi: YeuCauXacNhan | null;
+function KetQua({ daRutLai, coYeuCau, conHoi, daTraLoi, giay, yMoi, tinKetThuc, coDuLieu }: {
+  daRutLai: boolean; coYeuCau: boolean; conHoi: boolean; daTraLoi: DaTraLoi; giay: number; yMoi: YeuCauXacNhan | null;
   tinKetThuc: { loai: 'tin' | 'canh'; noiDung: string } | null; coDuLieu: boolean;
 }) {
-  if (daTraLoi === 'dong-y') return <ThongBao loai="ok">Đã xác nhận. Cổng ra đang mở cho xe của bạn.</ThongBao>;
-  if (daTraLoi === 'tu-choi') return <ThongBao loai="loi">Đã báo không phải bạn. Cổng không mở, quản lý bãi đã được báo.</ThongBao>;
+  if (daRutLai) return <ThongBao loai="tin">Đã gỡ nghi mất. Cổng chưa mở: chờ máy ở cổng hỏi lại rồi bấm "Cho xe ra".</ThongBao>;
+  if (daTraLoi === 'dong-y') return <ThongBao loai="ok">Đã cho xe ra. Cổng đang mở.</ThongBao>;
+  if (daTraLoi === 'tu-choi') return <ThongBao loai="loi">Đã giữ xe lại. Cổng không mở, bảo vệ và quản lý bãi đã được báo.</ThongBao>;
   if (conHoi) return <Text style={s.mo}>Quá 60 giây không ai trả lời thì cổng không mở.</Text>;
   if (yMoi && yMoi.nguoiDungXeDongY !== null) {
     return (

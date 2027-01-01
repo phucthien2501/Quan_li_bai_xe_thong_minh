@@ -48,7 +48,8 @@ public class ThemKhuUseCase
 {
     private readonly IBaiXeRepository _repo;
     private readonly IGoiChoModule _goiCho;
-    public ThemKhuUseCase(IBaiXeRepository repo, IGoiChoModule goiCho) { _repo = repo; _goiCho = goiCho; }
+    private readonly BoSungOUseCase? _boSungO;
+    public ThemKhuUseCase(IBaiXeRepository repo, IGoiChoModule goiCho, BoSungOUseCase? boSungO = null) { _repo = repo; _goiCho = goiCho; _boSungO = boSungO; }
 
     public async Task<int> ThucHienAsync(KhuLenh lenh, CancellationToken ct = default)
     {
@@ -59,6 +60,7 @@ public class ThemKhuUseCase
         if (await _repo.TrungTenKhuAsync(khu.Ten, null, ct)) throw Loi.XungDot("TRUNG_TEN_KHU", $"Đã có khu tên \"{khu.Ten}\".");
         _repo.Them(khu);
         await _repo.LuuAsync(ct);
+        if (_boSungO is not null && LoaiXe.LaOTo(loai, khu.LoaiXeId)) await _boSungO.ThucHienAsync(khu, ct);
         return khu.Id;
     }
 }
@@ -67,7 +69,8 @@ public class SuaKhuUseCase
 {
     private readonly IBaiXeRepository _repo;
     private readonly IGoiChoModule _goiCho;
-    public SuaKhuUseCase(IBaiXeRepository repo, IGoiChoModule goiCho) { _repo = repo; _goiCho = goiCho; }
+    private readonly BoSungOUseCase? _boSungO;
+    public SuaKhuUseCase(IBaiXeRepository repo, IGoiChoModule goiCho, BoSungOUseCase? boSungO = null) { _repo = repo; _goiCho = goiCho; _boSungO = boSungO; }
 
     public async Task ThucHienAsync(int id, KhuLenh lenh, CancellationToken ct = default)
     {
@@ -76,12 +79,14 @@ public class SuaKhuUseCase
         if (lenh.LoaiXeId != khu.LoaiXeId && await _repo.DemOCuaKhuAsync(id, ct) > 0)
             throw Loi.XungDot("KHU_CON_O", "Khu đã có ô, không đổi loại xe được. Xoá hết ô trước.");
         var loai = await _goiCho.LaySucChuaAsync(ct);
+        var sucChuaCu = khu.SucChua;
         khu.Sua(lenh.Ten, lenh.LoaiXeId, LoaiXe.Ids(loai));
         // không gửi sức chứa mà đổi sang loại xe máy: vẫn kiểm tra số đang có không vượt 80
         khu.DatSucChua(lenh.SucChua ?? khu.SucChua, LoaiXe.LaXeMay(loai, khu.LoaiXeId));
         if (lenh.DangDung is bool dd) khu.DatDangDung(dd);
         if (await _repo.TrungTenKhuAsync(khu.Ten, id, ct)) throw Loi.XungDot("TRUNG_TEN_KHU", $"Đã có khu tên \"{khu.Ten}\".");
         await _repo.LuuAsync(ct);
+        if (_boSungO is not null && khu.SucChua > sucChuaCu && LoaiXe.LaOTo(loai, khu.LoaiXeId)) await _boSungO.ThucHienAsync(khu, ct);
     }
 }
 
@@ -290,17 +295,24 @@ public class BaiXeModule : IBaiXeModule
 
     public async Task<IReadOnlyList<OThongTin>> LayOCuaKhuAsync(int khuId, CancellationToken ct = default)
     {
-        var tt = (await _q.LayTrangThaiOAsync(ct)).ToDictionary(t => t.OId);
-        return (await _q.LayOAsync(ct)).Where(o => o.KhuId == khuId).OrderBy(o => o.MaO)
-            .Select(o => new OThongTin(o.Id, o.KhuId, o.MaO, o.Hang, o.Cot, TrangThaiO.HienThi(tt.GetValueOrDefault(o.Id)))).ToList();
+        return (await LayMoiOAsync(ct)).Where(o => o.KhuId == khuId).ToList();
     }
+
+    public async Task<IReadOnlyList<OThongTin>> LayMoiOAsync(CancellationToken ct = default)
+    {
+        var tt = (await _q.LayTrangThaiOAsync(ct)).ToDictionary(t => t.OId);
+        return (await _q.LayOAsync(ct)).OrderBy(o => o.MaO).Select(o => ThongTin(o, tt.GetValueOrDefault(o.Id))).ToList();
+    }
+
+    private static OThongTin ThongTin(ODo o, TrangThaiO? t) =>
+        new(o.Id, o.KhuId, o.MaO, o.Hang, o.Cot, TrangThaiO.HienThi(t), VungChuNhat.TuJson(o.VungTrenAnh) is not null);
 
     public async Task<OThongTin?> LayOAsync(int oId, CancellationToken ct = default)
     {
         var o = (await _q.LayOAsync(ct)).FirstOrDefault(x => x.Id == oId);
         if (o is null) return null;
         var t = (await _q.LayTrangThaiOAsync(ct)).FirstOrDefault(x => x.OId == oId);
-        return new OThongTin(o.Id, o.KhuId, o.MaO, o.Hang, o.Cot, TrangThaiO.HienThi(t));
+        return ThongTin(o, t);
     }
 
     public async Task<IReadOnlyList<KhuThongTin>> LayKhuAsync(CancellationToken ct = default)
@@ -378,4 +390,8 @@ internal static class LoaiXe
     /// <summary>Mã loại xe máy là "XE_MAY" (bảng loai_xe của GoiCho).</summary>
     public static bool LaXeMay(IReadOnlyList<SucChuaLoaiXe> loai, int loaiXeId) =>
         loai.Any(l => l.LoaiXeId == loaiXeId && l.LoaiXe == "XE_MAY");
+
+    /// <summary>Khu ô tô: đếm chỗ theo từng ô (camera góc cao).</summary>
+    public static bool LaOTo(IReadOnlyList<SucChuaLoaiXe> loai, int loaiXeId) =>
+        loai.Any(l => l.LoaiXeId == loaiXeId && l.LoaiXe == "O_TO");
 }

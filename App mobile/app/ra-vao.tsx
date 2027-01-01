@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { TEN_TRANG_THAI_LUOT, type LuotGui, type TrangThaiLuot } from '@/modules/cong-ra-vao/models';
 import { useRaVao } from '@/modules/cong-ra-vao/RaVaoContext';
 import { useAuth } from '@/shared/auth/AuthContext';
+import { NghiMat } from '@/modules/cong-ra-vao/components/NghiMat';
 import { tinYeuCauDaKetThuc } from '@/modules/cong-ra-vao/tinYeuCau';
 import { kieuChung, ManHinh } from '@/shared/ui/ManHinh';
 import { IconTiep } from '@/shared/ui/icons';
@@ -40,6 +41,15 @@ export default function RaVaoScreen() {
         finally { setDangBao(null); }
       })(); } },
     ]);
+  }
+
+  /** Bấm nhầm "Không phải tôi": gỡ nghi mất, cổng không tự mở, máy ở cổng thấy lại xe sẽ hỏi lần nữa. */
+  async function rutLai(l: LuotGui) {
+    try {
+      await services.congRaVao.rutLaiKhongPhaiToi(l.rutLaiYeuCauId!);
+      setTinMo({ loai: 'tin', noiDung: `Đã gỡ nghi mất cho xe ${hienThiBienSo(l.bienSo)}. Cổng chưa mở: chờ máy ở cổng hỏi lại rồi bấm "Cho xe ra".` });
+    } catch (e) { setTinMo({ loai: 'canh', noiDung: (e as Error).message }); }
+    void taiLai();
   }
 
   const choTra = duLieu?.lichSu.filter((l) => l.trangThai === 'CHO_THANH_TOAN') ?? [];
@@ -101,7 +111,7 @@ export default function RaVaoScreen() {
                     <IconTiep mau={mau.mo} />
                   </View>
                   <Text style={kieuChung.mo}>
-                    {y.nguoiDungXeDongY === null ? 'Bấm để xác nhận có phải bạn đang lấy xe.'
+                    {y.nguoiDungXeDongY === null ? 'Bấm để xem ảnh và quyết định có cho xe ra không.'
                       : `Đã được ${y.nguoiDungXeTraLoi ?? 'người dùng xe'} ${y.nguoiDungXeDongY ? 'xác nhận' : 'báo không phải mình'}.`}
                   </Text>
                 </The>
@@ -121,6 +131,9 @@ export default function RaVaoScreen() {
                   </View>
                   <View style={kieuChung.dong}><Text style={kieuChung.nhan}>Vào lúc</Text><Text style={kieuChung.giaTri}>{dinhDangNgay(l.thoiGianVao)}</Text></View>
                   <View style={kieuChung.dong}><Text style={kieuChung.nhan}>Ra lúc</Text><Text style={kieuChung.giaTri}>{dinhDangNgay(l.thoiGianRa)}</Text></View>
+                  {l.rutLaiYeuCauId ? (
+                    <Nut nhan={`Tôi bấm nhầm (còn ${l.rutLaiConGiay ?? 0} giây)`} onPress={() => void rutLai(l)} />
+                  ) : l.trangThai === 'NGHI_MAT' ? <NghiMat l={l} /> : null}
                   <Nut kieu="loi" nhan={dangBao === l.id ? 'Đang gửi…' : 'Báo mất xe / Báo sai'} dangGui={dangBao === l.id} onPress={() => baoMat(l)} />
                 </View>
               ))}

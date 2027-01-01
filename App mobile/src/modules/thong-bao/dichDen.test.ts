@@ -4,7 +4,7 @@ import { duongDanCho, HANH_DONG_KHACH, hanhDongCua, nhanHanhDong, type ThongBaoD
 const tb = (p: Partial<ThongBaoDich>): ThongBaoDich => ({ loai: 'RA', noiDung: '', ...p });
 
 describe('duongDanCho: có hanhDong (thông báo mới)', () => {
-  const khach: [string, number | null, string][] = [
+  const khach: [string, number | null, string | null][] = [
     ['XAC_NHAN_RA', 123, '/ra-vao?luot=123&xacNhan=1'],
     ['XEM_LUOT', 123, '/ra-vao?luot=123'],
     ['TRA_PHI', 45, '/phi-qua-han/45'],
@@ -16,15 +16,15 @@ describe('duongDanCho: có hanhDong (thông báo mới)', () => {
     ['MUA_GOI', 45, '/mua-goi/45'],
     ['GUI_LAI_GIAY', 45, '/xe?xe=45'],
     ['XEM_XE', 45, '/xe?xe=45'],
-    ['XEM_NHOM', 7, '/nhom-gia-dinh'],
+    ['XEM_NHOM', 7, null],
     ['DOI_MAT_KHAU', null, '/doi-mat-khau'],
   ];
   it.each(khach)('%s (%s) → %s', (hanhDong, thamChieuId, dich) => {
     expect(duongDanCho(tb({ hanhDong, thamChieuId }))).toBe(dich);
   });
 
-  it('mọi hành động của khách đều có đường dẫn (không sót case)', () => {
-    for (const h of HANH_DONG_KHACH) expect(duongDanCho(tb({ hanhDong: h, thamChieuId: 1 }))).toMatch(/^\//);
+  it('mọi hành động của khách đều có đường dẫn (không sót case; nhóm gia đình đang tắt)', () => {
+    for (const h of HANH_DONG_KHACH.filter((x) => x !== 'XEM_NHOM')) expect(duongDanCho(tb({ hanhDong: h, thamChieuId: 1 }))).toMatch(/^\//);
   });
 
   it('thiếu id: về màn chung, không có tham số rỗng', () => {
@@ -54,7 +54,7 @@ describe('duongDanCho: thông báo cũ (hanh_dong NULL) suy theo loai', () => {
     ['KET_QUA_DUYET', 'Xe 36C239395 đã được duyệt, bạn có thể mua gói.', '/mua-goi/0'],
     ['KET_QUA_DUYET', 'Xe 36C239395 bị từ chối: ảnh mờ.', '/xe'],
     ['XE_BI_GO', 'Xe 36C239395 bị gỡ…', '/xe'],
-    ['NHOM', 'Có người xin tham gia nhóm…', '/nhom-gia-dinh'],
+    ['NHOM', 'Có người xin tham gia nhóm…', null],
   ])('%s "%s" → %s', (loai, noiDung, dich) => {
     expect(duongDanCho({ loai, noiDung })).toBe(dich);
   });

@@ -13,6 +13,7 @@ public static class DependencyInjection
         s.AddScoped<ThemXeUseCase>();
         s.AddScoped<DoiChiaSeXeUseCase>();
         s.AddScoped<XoaXeUseCase>();
+        s.AddScoped<XoaMoiXeCuaTaiKhoanUseCase>();
         s.AddScoped<DuyetHangLoatUseCase>();
         s.AddScoped<TaiAnhGiayDangKyUseCase>();
         s.AddScoped<XemAnhGiayDangKyUseCase>();

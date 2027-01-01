@@ -12,7 +12,7 @@ interface XeGia { xe: XeQuanLy; taoLuc: string; duyetLuc: string | null; admin: 
 const NGAY = 86_400_000, GIO = 3_600_000;
 const HO = ['Nguyễn Văn An', 'Trần Thị Bình', 'Lê Minh Châu', 'Phạm Quốc Dũng', 'Hoàng Thu Hà', 'Vũ Đức Huy', 'Đặng Ngọc Lan', 'Bùi Thanh Long'];
 const DAU = ['29A', '30F', '51G', '59C', '83C', '29B1', '30A', '43C'];
-const KHU = ['Khu R', 'Khu S', 'Hầm xe máy B1/B2'];
+const KHU = ['Khu R', 'Khu S', 'Khu B1', 'Khu B2'];
 
 function taoDuLieu(): XeGia[] {
   const bayGio = Date.now();

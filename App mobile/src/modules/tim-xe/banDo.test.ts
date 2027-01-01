@@ -9,18 +9,18 @@ const khu = (p: Partial<KhuCho>): KhuCho => ({
 
 describe('maSoDoCua / khuXeMayTrenSoDo (giống web)', () => {
   it('ưu tiên maSoDo, không có thì suy theo tên', () => {
-    expect(maSoDoCua(khu({ maSoDo: 'ham' }))).toBe('HAM');
+    expect(maSoDoCua(khu({ maSoDo: 'b2' }))).toBe('B2');
     expect(maSoDoCua(khu({ ten: 'Khu S' }))).toBe('S');
     expect(maSoDoCua(khu({ ten: 'R – Xe máy' }))).toBe('R');
-    expect(maSoDoCua(khu({ ten: 'Hầm B1/B2' }))).toBe('HAM');
+    expect(maSoDoCua(khu({ ten: 'Khu B1' }))).toBe('B1');
     expect(maSoDoCua(khu({ ten: 'Khu C' }))).toBeNull();
   });
   it('khu ô tô không hiện trên sơ đồ', () => {
     expect(maSoDoCua(khu({ loaiXeId: 1, ten: 'Khu R' }))).toBeNull();
   });
-  it('sắp đúng thứ tự R, S, Hầm và bỏ khu lạ', () => {
-    const ds = [khu({ id: 3, ten: 'Hầm' }), khu({ id: 9, ten: 'Khu D' }), khu({ id: 2, ten: 'Khu S' }), khu({ id: 1, ten: 'Khu R' })];
-    expect(khuXeMayTrenSoDo(ds).map((k) => k.id)).toEqual([1, 2, 3]);
+  it('sắp đúng thứ tự R, S, B1, B2 và bỏ khu lạ', () => {
+    const ds = [khu({ id: 4, ten: 'Khu B2' }), khu({ id: 3, ten: 'Khu B1' }), khu({ id: 9, ten: 'Khu D' }), khu({ id: 2, ten: 'Khu S' }), khu({ id: 1, ten: 'Khu R' })];
+    expect(khuXeMayTrenSoDo(ds).map((k) => k.id)).toEqual([1, 2, 3, 4]);
   });
 });
 

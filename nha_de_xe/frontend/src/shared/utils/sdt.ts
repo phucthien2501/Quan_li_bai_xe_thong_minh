@@ -17,6 +17,9 @@ export function chuanHoaKhiGoSdt(nhap: string): string {
 /** Hiển thị dễ đọc: 0987654321 → 0987 654 321 (chuỗi khác 10 số thì giữ nguyên). */
 export const hienThiSdt = (sdt: string) => sdt.replace(/^(\d{4})(\d{3})(\d{3})$/, '$1 $2 $3');
 
+/** Ô đăng nhập: có chữ cái là tên đăng nhập của bảo vệ (KhuR), chỉ số và dấu là số điện thoại. */
+export const laTenDangNhap = (nhap: string) => /\p{L}/u.test(nhap);
+
 export const sdtHopLe = (sdt: string) => /^0[0-9]{9}$/.test(sdt);
 
 /** null nếu đúng định dạng, ngược lại là câu báo lỗi. */

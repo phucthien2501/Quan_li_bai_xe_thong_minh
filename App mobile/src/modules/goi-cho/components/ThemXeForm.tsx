@@ -5,6 +5,7 @@ import { thongDiepLoi } from '@/shared/api/loiApi';
 import { ChonMot } from '@/shared/ui/ChonMot';
 import { ONhap } from '@/shared/ui/ONhap';
 import { Nut, The, ThongBao } from '@/shared/ui/ui';
+import { BAT_NHOM_GIA_DINH } from '@/shared/tinhNang';
 import { chu, khoang, mau } from '@/shared/theme';
 import type { ChoConBan } from '../models';
 import { kiemTraAnh, type AnhDaChon } from '../utils/anhGiayDangKy';
@@ -50,11 +51,11 @@ export function ThemXeForm({ onGui, onHuy, choConBan }: {
         <Text style={s.nhan}>Ảnh giấy đăng ký xe (cà vẹt)</Text>
         <ChonAnh anh={anh} onChon={setAnh} />
       </View>
-      <View style={s.hang}>
+      {BAT_NHOM_GIA_DINH && <View style={s.hang}>
         <Text style={s.chu}>Chia sẻ xe cho nhóm gia đình</Text>
         <Switch value={chiaSe} onValueChange={setChiaSe} trackColor={{ true: mau.phuNgoc, false: mau.vien }} thumbColor={mau.the}
           accessibilityLabel="Chia sẻ xe cho nhóm gia đình" />
-      </View>
+      </View>}
       {loi && <ThongBao loai="loi">{loi}</ThongBao>}
       <View style={s.hangNut}>
         <Nut nhan={dangGui ? 'Đang gửi…' : 'Gửi đăng ký'} onPress={() => void gui()} dangGui={dangGui} style={s.nut} />

@@ -1,3 +1,4 @@
+import { BAT_NHOM_GIA_DINH } from '@/shared/tinhNang';
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from './AppContext';
@@ -64,7 +65,6 @@ export function Layout() {
       <header className="thanh-tren">
         <button className="nut-menu" aria-label="Mở menu" aria-expanded={moMenu} onClick={() => setMoMenu((m) => !m)}>☰</button>
         <div className="thuong-hieu"><img className="logo-anh" src="/logo.png" alt="" /> Nhà xe thông minh</div>
-        {laAdmin && <NavLink className="nut nut-phu nut-nho" to="/admin/man-hinh-bao-ve">▣ Màn hình bảo vệ</NavLink>}
       </header>
       {moMenu && <div className="man-che" onClick={() => setMoMenu(false)} />}
       <aside className="thanh-doc" aria-label="Menu chính">
@@ -123,20 +123,14 @@ const TEN_DEM: Record<LoaiDem, string> = { XE_CHO_DUYET: 'xe chờ duyệt', BAO
 interface MucMenu { to: string; ten: string; icon: string; end?: boolean; dem?: LoaiDem }
 interface NhomMenu { ten: string | null; muc: MucMenu[] }
 
-/** Menu dọc. "Hành trình xe" gộp cổng vào, cổng ra và camera khu (module 5 + 8). */
+/** Menu dọc. Cổng vào, cổng ra, camera khu nằm ở tài khoản bảo vệ (LayoutBaoVe), Admin không có. */
 const NHOM_ADMIN: NhomMenu[] = [
-  { ten: 'Hành trình xe', muc: [
-    { to: '/admin/man-hinh-bao-ve', ten: 'Màn hình bảo vệ', icon: '▣' },
-    { to: '/admin/cong/vao', ten: 'Cổng vào', icon: '⇥' },
-    { to: '/admin/cong/ra', ten: 'Cổng ra', icon: '⇤' },
-    { to: '/admin/camera-khu', ten: 'Camera khu', icon: '◎' },
-    { to: '/admin/bao-mat-xe', ten: 'Báo mất xe', icon: '⚠', dem: 'BAO_MAT' },
-  ] },
   { ten: 'Bãi xe', muc: [
     { to: '/admin/so-do', ten: 'Sơ đồ chỗ trống', icon: '🗺' },
     { to: '/admin/quan-ly-bai', ten: 'Quản lý bãi', icon: '⚙' },
     { to: '/admin/camera-o', ten: 'Camera ô đỗ', icon: '▣' },
     { to: '/admin/bai-xe', ten: 'Xe trong bãi', icon: '▦' },
+    { to: '/admin/bao-mat-xe', ten: 'Báo mất xe', icon: '⚠', dem: 'BAO_MAT' },
   ] },
   { ten: 'Xe & gói', muc: [
     { to: '/admin/duyet-xe', ten: 'Quản lý xe', icon: '🛵', dem: 'XE_CHO_DUYET' },
@@ -155,6 +149,6 @@ const NHOM_KHACH: NhomMenu[] = [
     { to: '/tim-xe', ten: 'Tìm xe', icon: '⌖' },
     { to: '/so-do', ten: 'Sơ đồ chỗ trống', icon: '🗺' },
     { to: '/ra-vao', ten: 'Ra vào', icon: '⇄' },
-    { to: '/nhom-gia-dinh', ten: 'Nhóm gia đình', icon: '👪' },
+    ...(BAT_NHOM_GIA_DINH ? [{ to: '/nhom-gia-dinh', ten: 'Nhóm gia đình', icon: '👪' }] : []),
   ] },
 ];

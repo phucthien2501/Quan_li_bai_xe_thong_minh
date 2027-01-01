@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using NhaXe.Modules.BaiXe.Contracts;
 using NhaXe.Modules.CongRaVao.Contracts;
 using NhaXe.Modules.GoiCho.Contracts;
@@ -15,8 +16,10 @@ public record DiemBanDoDto(double X, double Y, string? Ten);
 public record DuongDiBanDoDto(int DenKhuId, double TongMet, IReadOnlyList<DiemBanDoDto> Diem);
 public record KhuThucTeDto(int Id, string Ten, DateTime VaoLuc);
 public record CanhBaoKhuDto(int KhuId, string Ten, DateTime Luc);
+/// <param name="MaO">Ô tô: ô đang giữ (đang dẫn đường) hoặc ô đã đỗ.</param>
 public record PhienDieuHuongDto(int Id, int LuotGuiId, int XeId, string BienSo, string TrangThai, DateTime BatDauLuc, DateTime HetHanLuc,
-                                KhuChoDto KhuDich, int KhuGoiYId, KhuThucTeDto? KhuThucTe, DuongDiBanDoDto? Duong, CanhBaoKhuDto? CanhBao);
+                                KhuChoDto KhuDich, int KhuGoiYId, KhuThucTeDto? KhuThucTe, DuongDiBanDoDto? Duong, CanhBaoKhuDto? CanhBao,
+                                string? MaO = null);
 /// <param name="LoaiXe">XE_MAY / O_TO: app báo "Bãi xe máy đã hết chỗ" hay "Bãi ô tô đã hết chỗ".</param>
 public record HetChoDto(string BienSo, DateTime Luc, string LoaiXe = LoaiXeMa.XeMay);
 public record DieuHuongCuaToiDto(DateTime BayGio, PhienDieuHuongDto? Phien, HetChoDto? HetCho);
@@ -69,7 +72,7 @@ public class LayDuongRaXeCuaToiUseCase(IGoiChoModule goiCho, ICongRaVaoModule co
 }
 
 /// <summary>
-/// "Đường ra cổng" của tôi: xe (của các tài khoản được dùng) vừa được camera RA của khu thấy trong 15 phút gần đây,
+/// "Đường ra cổng" của tôi: xe (của các tài khoản được dùng) vừa được camera RA của khu thấy (ô tô: ô đang đỗ vừa trống) trong 15 phút gần đây,
 /// lượt gửi vẫn mở (chưa qua cổng ra) và chưa vào khu khác. Lấy lần ra gần nhất. Không có thì XeRaKhu = null.
 /// Xe qua cổng ra (lượt gửi đóng) thì tự hết; app chuyển sang màn xác nhận xe ra như thường.
 /// </summary>
@@ -90,7 +93,7 @@ public class LayDuongRaCuaToiUseCase(IGoiChoModule goiCho, ICongRaVaoModule cong
         foreach (var l in ngoaiKhu)
         {
             if (!cuoi.TryGetValue(l.LuotGuiId, out var v)) continue;
-            if (v.Huong != HuongDi.Ra || v.Nguon != NguonGhi.CameraKhu || bayGio - v.ThayLuc > HienTrong) continue;
+            if (v.Huong != HuongDi.Ra || v.Nguon is not (NguonGhi.CameraKhu or NguonGhi.CameraO) || bayGio - v.ThayLuc > HienTrong) continue;
             if (moiNhat is null || v.ThayLuc > moiNhat.Value.V.ThayLuc) moiNhat = (l, v);
         }
         if (moiNhat is not { } m) return new(bayGio, null);
@@ -115,7 +118,7 @@ public class LayDuongDiUseCase(IBaiXeModule baiXe)
 /// hetCho: xe vừa qua cổng (≤ 10 phút) mà không có suất nào (mọi khu cùng loại đã đầy lúc vào) để app báo "Bãi … đã hết chỗ".
 /// </summary>
 public class LayDieuHuongCuaToiUseCase(IGoiChoModule goiCho, ICongRaVaoModule cong, IBaiXeModule baiXe, ITimXeRepository repo,
-                                       LayMucChoUseCase mucCho, IClock clock)
+                                       LayMucChoUseCase mucCho, IClock clock, IGiuORepository? giuO = null)
 {
     private static readonly TimeSpan HetChoTrong = TimeSpan.FromMinutes(10);
 
@@ -151,17 +154,20 @@ public class LayDieuHuongCuaToiUseCase(IGoiChoModule goiCho, ICongRaVaoModule co
         return new PhienDieuHuongDto(g.Id, g.LuotGuiId, xeId, bienSo, trangThai, g.BatDauLuc, g.HetHanLuc, KhuCho(g.KhuId), g.KhuGoiYId ?? g.KhuId,
             g.KhuThucTeId is int t && g.KetThucLuc is DateTime luc ? new KhuThucTeDto(t, KhuCho(t).Ten, luc) : null,
             duong,
-            dangDan && g.CanhBaoKhuId is int c && g.CanhBaoLuc is DateTime cl ? new CanhBaoKhuDto(c, KhuCho(c).Ten, cl) : null);
+            dangDan && g.CanhBaoKhuId is int c && g.CanhBaoLuc is DateTime cl ? new CanhBaoKhuDto(c, KhuCho(c).Ten, cl) : null,
+            await OCuaLuot.MaAsync(giuO, baiXe, g.LuotGuiId, ct));
     }
 }
 
 /// <summary>
 /// Người dùng tự chọn khu khác khi đang được dẫn đường (khu hệ thống chọn chỉ là GỢI Ý). Khu mới phải là khu CÙNG LOẠI XE đang dùng
 /// và còn chỗ thực tế (đã trừ suất đang giữ). Suất giữ CHUYỂN sang khu mới, GIỮ NGUYÊN thời hạn còn lại.
+/// Ô tô: ô đang giữ cũng chuyển sang một ô trống của khu mới, cùng thời hạn còn lại.
 /// Khu mới là khu đích chính thức: camera VÀO của khu đó thấy xe thì phiên thành DA_TOI.
 /// </summary>
 public class DoiKhuDichUseCase(IGoiChoModule goiCho, ICongRaVaoModule cong, ITimXeRepository repo, LayMucChoUseCase mucCho,
-                               LayDieuHuongCuaToiUseCase dieuHuong, IClock clock)
+                               LayDieuHuongCuaToiUseCase dieuHuong, IClock clock, GiuOChoXe? giuO = null,
+                               ILogger<DoiKhuDichUseCase>? log = null)
 {
     public async Task<PhienDieuHuongDto> ThucHienAsync(int taiKhoanId, int khuId, CancellationToken ct = default)
     {
@@ -185,6 +191,11 @@ public class DoiKhuDichUseCase(IGoiChoModule goiCho, ICongRaVaoModule cong, ITim
                 throw new LoiNghiepVu(LoaiLoi.XungDot, "KHU_DA_DAY", $"{khu.Ten} đã đầy, hãy chọn khu khác.");
             g.DoiKhuDich(khuId, bayGio);
             await repo.LuuAsync(ct);
+            if (giuO is not null && tt.LoaiXe == LoaiXeMa.OTo)
+            {
+                try { await giuO.GiuAsync(l.LuotGuiId, khuId, bayGio, g.HetHanLuc, ct); }
+                catch (Exception e) when (e is not OperationCanceledException) { log?.LogWarning(e, "Giữ ô ở khu mới lỗi, chỉ giữ mức khu"); }
+            }
         }
         return await dieuHuong.TaoDtoAsync(g, l.XeId, tt.BienSo, bayGio, ct);
     }
@@ -196,14 +207,20 @@ public record DemDiSaiDto(int ChuXeId, int SoLan, int SoLanKhuDay, DateTime LanC
 public record DiSaiKhuAdminDto(IReadOnlyList<DiSaiKhuDto> GanDay, IReadOnlyList<DemDiSaiDto> TheoChuXe);
 
 /// <summary>Admin (trang Quản lý bãi): các lần đi sai khu gần đây (cảnh báo) và ai hay đi sai. Chưa phạt tự động.</summary>
-public class LayDiSaiKhuUseCase(ITimXeRepository repo, IBaiXeModule baiXe)
+public class LayDiSaiKhuUseCase(ITimXeRepository repo, IBaiXeModule baiXe, IGoiChoModule? goiCho = null)
 {
     public async Task<DiSaiKhuAdminDto> ThucHienAsync(int soDong = 50, CancellationToken ct = default)
     {
-        var khu = (await baiXe.LayKhuAsync(ct)).ToDictionary(k => k.Id, k => k.Ten);
-        string Ten(int id) => khu.GetValueOrDefault(id) ?? $"Khu #{id}";
-        var gan = (await repo.LayDiSaiGanDayAsync(Math.Clamp(soDong, 1, 200), ct))
-            .Select(d => new DiSaiKhuDto(d.Id, d.BienSo, d.ChuXeId, d.KhuChiDinhId is int c ? Ten(c) : null, Ten(d.KhuThucTeId), d.KhuDay, d.Luc))
+        var khu = (await baiXe.LayKhuAsync(ct)).ToDictionary(k => k.Id);
+        string Ten(int id) => khu.GetValueOrDefault(id)?.Ten ?? $"Khu #{id}";
+        var lan = await repo.LayDiSaiGanDayAsync(Math.Clamp(soDong, 1, 200), ct);
+        var xe = goiCho is null || lan.Count == 0 ? new Dictionary<int, TinhTrangXeGoi>()
+            : await goiCho.LayTinhTrangXeAsync(lan.Select(d => d.XeId).Distinct().ToList(), ct);
+        // Xe máy tới khu ô tô (hoặc ngược lại): ghi rõ ngay sau tên khu để Admin phân biệt với đỗ nhầm khu cùng loại
+        string TenThucTe(DiSaiKhu d) => khu.GetValueOrDefault(d.KhuThucTeId) is { } k && xe.GetValueOrDefault(d.XeId) is { } x && k.LoaiXeId != x.LoaiXeId
+            ? $"{k.Ten} (sai loại xe)" : Ten(d.KhuThucTeId);
+        var gan = lan
+            .Select(d => new DiSaiKhuDto(d.Id, d.BienSo, d.ChuXeId, d.KhuChiDinhId is int c ? Ten(c) : null, TenThucTe(d), d.KhuDay, d.Luc))
             .ToList();
         var dem = (await repo.DemDiSaiTheoChuXeAsync(ct)).Select(d => new DemDiSaiDto(d.ChuXeId, d.SoLan, d.SoLanKhuDay, d.LanCuoi)).ToList();
         return new DiSaiKhuAdminDto(gan, dem);

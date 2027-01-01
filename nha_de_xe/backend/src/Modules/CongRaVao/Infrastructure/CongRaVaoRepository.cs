@@ -18,6 +18,8 @@ public class CongRaVaoRepository : ICongRaVaoRepository
     public Task<bool> CoSuKienTuAsync(string loai, string bienSo, DateTime tu, CancellationToken ct) =>
         _db.SuKienCong.AsNoTracking().AnyAsync(x => x.Loai == loai && x.BienSo == bienSo && x.ThoiGian >= tu, ct);
     public Task<YeuCauXacNhan?> TimYeuCauAsync(int id, CancellationToken ct) => _db.YeuCau.FirstOrDefaultAsync(x => x.Id == id, ct);
+    public Task<bool> DaRutLaiAsync(int luotGuiId, CancellationToken ct) =>
+        _db.YeuCau.AsNoTracking().AnyAsync(x => x.LuotGuiId == luotGuiId && x.RutLaiLuc != null, ct);
     public Task<YeuCauXacNhan?> TimYeuCauDangChoAsync(int luotGuiId, CancellationToken ct) =>
         _db.YeuCau.FirstOrDefaultAsync(x => x.LuotGuiId == luotGuiId && x.KetQua == KetQuaXacNhan.Cho, ct);
 
@@ -55,15 +57,20 @@ public class CongQuery : ICongQuery
     private readonly CongRaVaoDbContext _db;
     public CongQuery(CongRaVaoDbContext db) => _db = db;
 
-    public async Task<IReadOnlyList<(YeuCauXacNhan YeuCau, int XeId)>> LayYeuCauDangChoAsync(IReadOnlyCollection<int>? xeIds, CancellationToken ct)
+    public async Task<IReadOnlyList<(YeuCauXacNhan YeuCau, int XeId, bool CoAnhRa)>> LayYeuCauDangChoAsync(IReadOnlyCollection<int>? xeIds, CancellationToken ct)
     {
         var q = from y in _db.YeuCau.AsNoTracking()
                 join l in _db.LuotGui.AsNoTracking() on y.LuotGuiId equals l.Id
                 where y.KetQua == KetQuaXacNhan.Cho
-                select new { y, l.XeId };
+                select new { y, l.XeId, CoAnhRa = l.AnhRa != null };
         if (xeIds is not null) q = q.Where(r => xeIds.Contains(r.XeId));
-        return (await q.ToListAsync(ct)).Select(r => (r.y, r.XeId)).ToList();
+        return (await q.ToListAsync(ct)).Select(r => (r.y, r.XeId, r.CoAnhRa)).ToList();
     }
+
+    public async Task<IReadOnlyList<int>> LayLuotDaRutLaiAsync(IReadOnlyCollection<int> luotIds, CancellationToken ct) =>
+        luotIds.Count == 0 ? Array.Empty<int>()
+            : await _db.YeuCau.AsNoTracking().Where(y => luotIds.Contains(y.LuotGuiId) && y.RutLaiLuc != null)
+                .Select(y => y.LuotGuiId).Distinct().ToListAsync(ct);
 
     public async Task<IReadOnlyList<SuKienCong>> LaySuKienGanDayAsync(int soDong, CancellationToken ct) =>
         await _db.SuKienCong.AsNoTracking().OrderByDescending(s => s.ThoiGian).ThenByDescending(s => s.Id).Take(soDong).ToListAsync(ct);
@@ -91,7 +98,8 @@ public class CongQuery : ICongQuery
         foreach (var l in mo)
         {
             var y = ganNhat.GetValueOrDefault(l.Id);
-            if (l.TrangThai == TrangThaiLuot.NghiMat) kq.Add((l, "Người dùng báo không phải mình lấy xe (nghi mất)"));
+            if (l.TrangThai == TrangThaiLuot.NghiMat) kq.Add((l, l.GiuXeLuc is DateTime giu
+                ? $"Đã giữ xe lúc {giu:HH:mm dd/MM}, chờ chủ xe bỏ nghi mất" : "Chủ xe báo không phải mình cho lấy xe (nghi mất)"));
             else if (l.TrangThai == TrangThaiLuot.ChoThanhToan) kq.Add((l, "Đã xác nhận ra, chờ trả phí quá hạn"));
             else if (l.TrangThai == TrangThaiLuot.DangGui && y?.KetQua == KetQuaXacNhan.HetHan)
                 kq.Add((l, "Hết 60 giây không ai xác nhận ở cổng ra"));
@@ -105,7 +113,7 @@ public class CongQuery : ICongQuery
             .Select(s => new { s.Loai, s.KetQua, s.AdminId, s.DoTinCay }).ToListAsync(ct);
         var aiTuDoc = ds.Where(s => s.KetQua == SuKienCong.ChoQua && s.AdminId == null && s.DoTinCay is not null and < 1m).ToList();
         var nghiMat = await _db.YeuCau.AsNoTracking()
-            .CountAsync(y => y.KetQua == KetQuaXacNhan.TuChoi && y.ChuXeDongY == false && y.TaoLuc >= tu && y.TaoLuc < den, ct);
+            .CountAsync(y => y.KetQua == KetQuaXacNhan.TuChoi && y.ChuXeDongY == false && y.RutLaiLuc == null && y.TaoLuc >= tu && y.TaoLuc < den, ct);
         return new Contracts.ThongKeCong(
             ds.Count(s => s.Loai == SuKienCong.Vao && s.KetQua == SuKienCong.ChoQua),
             ds.Count(s => s.Loai == SuKienCong.Ra && s.KetQua == SuKienCong.ChoQua),

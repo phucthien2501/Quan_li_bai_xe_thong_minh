@@ -13,7 +13,9 @@ public class TaiKhoanRepository : ITaiKhoanRepository
     public TaiKhoanRepository(TaiKhoanDbContext db) => _db = db;
 
     public Task<TK?> TimTheoSdtAsync(string sdt, CancellationToken ct) => _db.TaiKhoans.FirstOrDefaultAsync(x => x.Sdt == sdt, ct);
-    public Task<TK?> TimTheoIdAsync(int id, CancellationToken ct) => _db.TaiKhoans.FirstOrDefaultAsync(x => x.Id == id, ct);
+    public Task<TK?> TimTheoTenDangNhapAsync(string khoa, CancellationToken ct) =>
+        _db.TaiKhoans.FirstOrDefaultAsync(x => x.TenDangNhap != null && x.TenDangNhap.Replace("-", "").ToLower() == khoa, ct);
+    public Task<TK?> TimTheoIdAsync(int id, CancellationToken ct) => _db.TaiKhoans.FirstOrDefaultAsync(x => x.Id == id && x.TrangThai != TK.DaXoa, ct);
     public Task<bool> TonTaiEmailAsync(string email, CancellationToken ct) => _db.TaiKhoans.AnyAsync(x => x.Email == email, ct);
     public Task<bool> TonTaiSdtKhacAsync(string sdt, int taiKhoanId, CancellationToken ct) =>
         _db.TaiKhoans.AnyAsync(x => x.Id != taiKhoanId && x.Sdt == sdt, ct);
@@ -23,11 +25,12 @@ public class TaiKhoanRepository : ITaiKhoanRepository
 
     public async Task<IReadOnlyList<TK>> TimKiemAsync(string? tuKhoa, string? trangThai, CancellationToken ct)
     {
-        var q = _db.TaiKhoans.AsNoTracking().AsQueryable();
+        var q = _db.TaiKhoans.AsNoTracking().Where(x => x.TrangThai != TK.DaXoa);
         if (!string.IsNullOrWhiteSpace(tuKhoa))
         {
             var k = tuKhoa.Trim();
-            q = q.Where(x => x.HoTen.Contains(k) || x.Sdt.Contains(k) || (x.Email != null && x.Email.Contains(k)));
+            q = q.Where(x => x.HoTen.Contains(k) || (x.Sdt != null && x.Sdt.Contains(k)) ||
+                             (x.TenDangNhap != null && x.TenDangNhap.Contains(k)) || (x.Email != null && x.Email.Contains(k)));
         }
         if (!string.IsNullOrWhiteSpace(trangThai)) q = q.Where(x => x.TrangThai == trangThai);
         return await q.OrderBy(x => x.VaiTro).ThenByDescending(x => x.Id).Take(500).ToListAsync(ct);
@@ -43,12 +46,18 @@ public class TaiKhoanRepository : ITaiKhoanRepository
     public async Task<IReadOnlyList<TK>> LayTheoVaiTroAsync(string vaiTro, CancellationToken ct) =>
         await _db.TaiKhoans.AsNoTracking().Where(x => x.VaiTro == vaiTro).ToListAsync(ct);
 
+    public async Task<bool> ThuXoaHanAsync(TK taiKhoan, CancellationToken ct)
+    {
+        try { return await _db.TaiKhoans.Where(x => x.Id == taiKhoan.Id).ExecuteDeleteAsync(ct) > 0; }
+        catch (SqlException ex) when (ex.Number == 547) { return false; } // khoá ngoại: còn lịch sử
+    }
+
     public async Task LuuAsync(CancellationToken ct)
     {
         try { await _db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException)
         { throw new LoiNghiepVu(LoaiLoi.XungDot, "TAI_KHOAN_DA_DOI", "Tài khoản vừa thay đổi. Vui lòng thử lại."); }
         catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
-        { throw new LoiNghiepVu(LoaiLoi.XungDot, "TAI_KHOAN_TRUNG", "Số điện thoại hoặc email đã được đăng ký."); }
+        { throw new LoiNghiepVu(LoaiLoi.XungDot, "TAI_KHOAN_TRUNG", "Số điện thoại, email hoặc tên đăng nhập đã được dùng. Vui lòng thử lại."); }
     }
 }

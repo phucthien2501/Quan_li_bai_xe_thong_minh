@@ -68,7 +68,7 @@ function DangDan({ p, bayGio, khu, onDoiKhu }: { p: PhienDieuHuong; bayGio: stri
   return (
     <>
       <View style={s.huongDan} accessibilityLiveRegion="polite">
-        <Text style={s.cau}>Đi tới <Text style={{ fontWeight: '800' }}>{dich.ten}</Text>, còn {dich.conLai} chỗ</Text>
+        <Text style={s.cau}>Đi tới <Text style={{ fontWeight: '800' }}>{dich.ten}{p.maO ? `, ô ${p.maO}` : ''}</Text>, còn {dich.conLai} chỗ</Text>
         <Text style={s.mo}>
           {p.duong ? `Khoảng ${p.duong.tongMet} m từ Cổng vào X` : 'Chưa có đường đi trên sơ đồ'}
           {p.khuGoiYId !== p.khuDich.id && ' · khu bạn tự chọn'}
@@ -85,7 +85,7 @@ function DangDan({ p, bayGio, khu, onDoiKhu }: { p: PhienDieuHuong; bayGio: stri
       {chonMoi
         ? <TheKhu khu={chonMoi} cheDo="dan-duong" laDich={chonMoi.id === p.khuDich.id} dangGui={dangGui}
             onChiDuong={() => void doi(chonMoi)} onDong={() => setChon(null)} />
-        : <Text style={s.mo}>Muốn đỗ chỗ khác? Chạm vào chấm R, S hoặc Hầm trên bản đồ.</Text>}
+        : <Text style={s.mo}>Muốn đỗ chỗ khác? Chạm vào chấm R, S, B1 hoặc B2 trên bản đồ.</Text>}
 
       {p.duong && p.duong.diem.length > 1 && (
         <View style={s.cacBuoc}>
@@ -171,7 +171,7 @@ function HetCho({ bienSo, khu }: { bienSo: string; khu: KhuCho[] | undefined }) 
   return (
     <>
       <KetQua loai="canh" bieuTuong="!" tieuDe="Bãi xe máy đã hết chỗ">
-        <Text style={s.chu}>{`Xe ${hienThiBienSo(bienSo)} đã qua cổng nhưng các khu R, S, Hầm đều đã đầy nên chưa chỉ đường được. Vui lòng hỏi nhân viên bãi.`}</Text>
+        <Text style={s.chu}>{`Xe ${hienThiBienSo(bienSo)} đã qua cổng nhưng các khu R, S, B1, B2 đều đã đầy nên chưa chỉ đường được. Vui lòng hỏi nhân viên bãi.`}</Text>
       </KetQua>
       <BanDoBai khu={khu} />
     </>

@@ -20,11 +20,12 @@ public sealed class LuuMauHuanLuyenYeuCau
     public int? LuotGuiId { get; set; }
 }
 
-[ApiController, Authorize(Roles = "ADMIN")]
+// Nhiều [Authorize] cộng dồn kiểu AND: lớp mở cho cả hai vai trò, hàm nào chỉ Admin thì khoá thêm ở hàm.
+[ApiController, Authorize(Roles = "ADMIN,BAO_VE")]
 [Route("api/admin/ai-bien-so"), Tags("4. AI biển số")]
 public class AiBienSoController : ControllerBase
 {
-    [HttpPut("nhan-dien"), Consumes("multipart/form-data")]
+    [HttpPut("nhan-dien"), Authorize(Roles = "ADMIN"), Consumes("multipart/form-data")]
     [RequestSizeLimit(6 * 1024 * 1024)]
     public async Task<KetQuaDocBienSo> Doc(IFormFile anh, [FromServices] DocAnhTaiLenUseCase uc, CancellationToken ct)
     {
@@ -32,8 +33,8 @@ public class AiBienSoController : ControllerBase
         return await uc.ThucHienAsync(stream, anh.Length, anh.ContentType, ct);
     }
 
-    /// <summary>Lưu cặp biển AI đọc / biển Admin xác nhận cùng ảnh camera làm mẫu huấn luyện.</summary>
-    [HttpPost("du-lieu-huan-luyen"), Consumes("multipart/form-data")]
+    /// <summary>Lưu cặp biển AI đọc / biển bảo vệ / Admin xác nhận cùng ảnh camera làm mẫu huấn luyện.</summary>
+    [HttpPost("du-lieu-huan-luyen"), ChoBaoVeCong, Consumes("multipart/form-data")]
     [RequestSizeLimit(6 * 1024 * 1024)]
     public async Task<IActionResult> LuuMau([FromForm] LuuMauHuanLuyenYeuCau yc,
         [FromServices] LuuDuLieuHuanLuyenBienSoUseCase uc, CancellationToken ct)
@@ -47,7 +48,7 @@ public class AiBienSoController : ControllerBase
     }
 
     /// <summary>Xuất ảnh và labels.csv để nhóm AI dùng huấn luyện / đánh giá lại mô hình.</summary>
-    [HttpGet("xuat-du-lieu-huan-luyen")]
+    [HttpGet("xuat-du-lieu-huan-luyen"), Authorize(Roles = "ADMIN")]
     public async Task<IActionResult> XuatMau([FromServices] XuatDuLieuHuanLuyenBienSoUseCase uc,
         [FromServices] IKhoAnhCong khoAnh, CancellationToken ct)
     {

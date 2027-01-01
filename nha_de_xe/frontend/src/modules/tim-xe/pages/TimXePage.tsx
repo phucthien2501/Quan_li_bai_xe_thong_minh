@@ -4,20 +4,23 @@ import { useTaiDuLieu } from '@/shared/ui/useTaiDuLieu';
 import { useNgheThongBao } from '@/shared/realtime/useNgheThongBao';
 import { Link } from 'react-router-dom';
 import { useApp } from '@/app/AppContext';
+import { useTrangThaiLuot } from '@/modules/cong-ra-vao/useTrangThaiLuot';
+import { NghiMat } from '@/modules/cong-ra-vao/components/NghiMat';
+import type { LuotGui } from '@/modules/cong-ra-vao/models';
 import { soId, toSang, useKhiMoTuThongBao, useThamSoMotLan, useVeKhongMoDuoc } from '@/shared/ui/useDichDen';
 import { dinhDangNgay, hienThiBienSo, tenLoaiXe } from '@/shared/utils/format';
 import type { LoaiXeMa } from '@/shared/models';
 import type { DuongRaBanDo, KhuCho, XeTimXe } from '../models';
 import { TEN_NGUON } from '../models';
 import { MucChoKhu } from '../components/MucChoKhu';
-import { BanDoBai } from '../components/BanDoBai';
+import { BanDoPhongTo } from '../components/BanDoPhongTo';
 import { DemNguocGiuCho } from '../components/DemNguocGiuCho';
 import { moManHinhDanDuong, moManHinhDuongRa } from '../components/DieuHuongToanCuc';
 import { LOAI_O_TO, LOAI_XE_MAY } from '../soDoBai';
 
 /**
  * Trang khách "Tìm xe" (xe máy và ô tô, mức khu): sau khi qua cổng vào thấy "Mời vào khu X" kèm đường đi và thời gian giữ chỗ;
- * mỗi loại xe chỉ được chỉ tới khu của loại đó (xe máy R, S, Hầm; ô tô A–Q);
+ * mỗi loại xe chỉ được chỉ tới khu của loại đó (xe máy R, S, B1, B2; ô tô A–Q);
  * khi camera lối vào khu ghi nhận thì thấy xe đang ở khu nào, từ lúc nào. "Đã đỗ xe" là xác nhận phụ:
  * camera đã ghi khu khác thì giữ theo camera và báo quản lý. Tải lại khi có thông báo và mỗi 10 giây.
  */
@@ -25,6 +28,7 @@ export function TimXePage() {
   const { services } = useApp();
   const tx = useTaiDuLieu(() => services.timXe.layTimXe(), [], 10_000);
   useNgheThongBao((s) => { if (['VAO', 'RA', 'KHU'].includes(s.loai)) void tx.taiLai(); });
+  const { luot, taiLai: taiLaiLuot } = useTrangThaiLuot();
   const trongBai = tx.duLieu?.xe.filter((x) => x.trongBai) ?? [];
   const ngoaiBai = tx.duLieu?.xe.filter((x) => !x.trongBai) ?? [];
   const khuXeMay = tx.duLieu?.khuXeMay ?? [];
@@ -94,7 +98,7 @@ export function TimXePage() {
         <>
           {trongBai.length === 0
             ? <p className="mo">Không có xe nào trong bãi.</p>
-            : <div className="luoi-xe">{trongBai.map((x) => <TheTimXe key={x.xeId} x={x} bayGio={tx.duLieu!.bayGio} khu={khuCua(x)} khiXong={() => tx.taiLai()} />)}</div>}
+            : <div className="luoi-xe">{trongBai.map((x) => <TheTimXe key={x.xeId} x={x} luot={luot.get(x.xeId)} khiDoiLuot={() => void taiLaiLuot()} bayGio={tx.duLieu!.bayGio} khu={khuCua(x)} khiXong={() => tx.taiLai()} />)}</div>}
 
           {coXeMay && (
             <>
@@ -121,7 +125,7 @@ export function TimXePage() {
   );
 }
 
-function TheTimXe({ x, bayGio, khu, khiXong }: { x: XeTimXe; bayGio: string; khu: KhuCho[]; khiXong: () => void }) {
+function TheTimXe({ x, luot, khiDoiLuot, bayGio, khu, khiXong }: { x: XeTimXe; luot?: LuotGui; khiDoiLuot: () => void; bayGio: string; khu: KhuCho[]; khiXong: () => void }) {
   const { services } = useApp();
   const macDinh = x.khuId ?? x.moiVao?.khuId ?? khu[0]?.id ?? 0;
   const [khuChon, setKhuChon] = useState(macDinh);
@@ -160,18 +164,20 @@ function TheTimXe({ x, bayGio, khu, khiXong }: { x: XeTimXe; bayGio: string; khu
           <div className="bien-so">{hienThiBienSo(x.bienSo)}</div>
           <div className="mo">{tenLoaiXe(x.loaiXe as LoaiXeMa)} · vào bãi {dinhDangNgay(x.thoiGianVao)}</div>
         </div>
-        {!x.hoTroDinhVi ? <span className="nhan">Chưa chỉ khu</span>
+        {luot?.trangThai === 'NGHI_MAT' ? <span className="nhan nhan-loi">Nghi mất xe</span>
+          : !x.hoTroDinhVi ? <span className="nhan">Chưa chỉ khu</span>
           : x.khuId ? <span className="nhan nhan-ok">Đã định vị</span>
           : dangGiu ? <span className="nhan nhan-cho">Đang giữ chỗ</span>
           : <span className="nhan nhan-loi">Chưa rõ khu</span>}
       </div>
 
+      {luot?.trangThai === 'NGHI_MAT' && <NghiMat l={luot} khiXong={khiDoiLuot} />}
       {!x.hoTroDinhVi && <p className="mo">Loại xe này chưa được chỉ khu trong bãi.</p>}
 
       {x.hoTroDinhVi && x.khuId && (
         <div className="vi-tri-xe">
           <div className="nhan-nho">Xe đang ở</div>
-          <div className="vi-tri-khu">{x.khu}</div>
+          <div className="vi-tri-khu">{x.khu}{x.maO && ` · ô ${x.maO}`}</div>
           <div className="mo">Từ {dinhDangNgay(x.vaoKhuLuc)}{x.nguonKhu ? `, ghi nhận bởi ${TEN_NGUON[x.nguonKhu]}` : ''}</div>
         </div>
       )}
@@ -179,7 +185,7 @@ function TheTimXe({ x, bayGio, khu, khiXong }: { x: XeTimXe; bayGio: string; khu
       {x.hoTroDinhVi && dangGiu && x.moiVao && (
         <div className="vi-tri-xe">
           <div className="nhan-nho">Mời vào</div>
-          <div className="vi-tri-khu">{x.moiVao.khu}</div>
+          <div className="vi-tri-khu">{x.moiVao.khu}{x.moiVao.maO && ` · ô ${x.moiVao.maO}`}</div>
           <div className="mo">Chỗ được giữ thêm <DemNguocGiuCho hetHanLuc={x.moiVao.hetHanLuc} bayGio={bayGio} /></div>
         </div>
       )}
@@ -190,12 +196,13 @@ function TheTimXe({ x, bayGio, khu, khiXong }: { x: XeTimXe; bayGio: string; khu
 
       {duongRaHien ? (
         <>
-          <BanDoBai khu={khu} khuChonId={x.khuId} duong={duongRaHien} nhanCuoi="Cổng ra" loaiXeId={loaiXeId} />
+          <BanDoPhongTo tieuDe={`Đường ra cổng từ ${x.khu}`} khu={khu} khuChonId={x.khuId} duong={duongRaHien} nhanCuoi="Cổng ra" loaiXeId={loaiXeId} />
           <p className="mo">Đường ra cổng từ {x.khu}: khoảng <b>{Math.round(duongRaHien.tongMet)} m</b></p>
         </>
       ) : x.duong && (
-        <BanDoBai khu={khu} khuDichId={x.duong.khuId} hienViTri={!x.khuId}
-                  duong={x.khuId ? null : x.duong} loaiXeId={loaiXeId} />
+        <BanDoPhongTo tieuDe={x.khuId ? `Xe đang ở ${x.khu}` : `Đường tới ${x.moiVao?.khu ?? 'khu đỗ'}`}
+                      khu={khu} khuDichId={x.duong.khuId} hienViTri={!x.khuId}
+                      duong={x.khuId ? null : x.duong} loaiXeId={loaiXeId} />
       )}
 
       {x.hoTroDinhVi && (

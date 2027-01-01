@@ -11,7 +11,7 @@ public static class KetQuaXacNhan
 }
 
 /// <summary>
-/// Yêu cầu xác nhận khi xe ra (đề cương v10, UC-U08): gửi tới chủ xe và mọi người có quyền dùng xe,
+/// Yêu cầu xác nhận khi xe ra (đề cương v10, UC-U08): gửi tới chủ xe (và người cùng nhóm nếu bật lại nhóm gia đình),
 /// hiệu lực 60 giây, chỉ dùng một lần. NGƯỜI TRẢ LỜI TRƯỚC có hiệu lực, người sau thấy "Đã được [tên] xác nhận".
 /// Hết 60 giây không ai trả lời: KHÔNG mở cổng, chuyển Admin xử lý (Admin mở tay có lý do, ghi ở nhật ký cổng).
 /// Cột quan_ly_* của bảng giữ lại cho tương thích, không dùng nữa.
@@ -21,6 +21,8 @@ public class YeuCauXacNhan
     public const int SoGiayMacDinh = 60;
     public const int SoGiayToiThieu = 10;
     public const int SoGiayToiDa = 600;
+    /// <summary>Chủ xe được bấm "Tôi bấm nhầm" trong bấy nhiêu giây sau khi báo "Không phải tôi".</summary>
+    public const int SoGiayRutLai = 60;
 
     public int Id { get; private set; }
     public int LuotGuiId { get; private set; }
@@ -38,6 +40,8 @@ public class YeuCauXacNhan
 
     public string? LyDo { get; private set; }
     public DateTime? KetThucLuc { get; private set; }
+    /// <summary>Lúc chủ xe bấm "Tôi bấm nhầm". null: không rút lại.</summary>
+    public DateTime? RutLaiLuc { get; private set; }
 
     /// <summary>ROWVERSION của SQL Server: hai người bấm cùng lúc thì lần lưu sau bị từ chối (khoá lạc quan).</summary>
     public byte[] PhienBan { get; private set; } = Array.Empty<byte>();
@@ -65,7 +69,7 @@ public class YeuCauXacNhan
         ChuXeTraLoiId = taiKhoanId;
         ChuXeTraLoiLuc = bayGio;
         if (dongY) KetThuc(KetQuaXacNhan.DongY, null, bayGio);
-        else KetThuc(KetQuaXacNhan.TuChoi, "Người dùng xe báo không phải mình đang lấy xe", bayGio);
+        else KetThuc(KetQuaXacNhan.TuChoi, "Chủ xe báo không phải mình cho lấy xe", bayGio);
     }
 
     /// <summary>Admin mở barrier thủ công khi yêu cầu còn chờ (UC-A10): đóng yêu cầu, ghi Admin vào cột quan_ly_*.</summary>
@@ -75,7 +79,7 @@ public class YeuCauXacNhan
         QuanLyDongY = true;
         QuanLyId = adminId;
         QuanLyTraLoiLuc = bayGio;
-        KetThuc(KetQuaXacNhan.DongY, "Admin mở tay: " + lyDo, bayGio);
+        KetThuc(KetQuaXacNhan.DongY, "Mở tay tại cổng: " + lyDo, bayGio);
     }
 
     /// <summary>Tác vụ nền gọi: quá hạn mà còn chờ thì kết thúc HET_HAN. Trả về true nếu vừa hết hạn.</summary>
@@ -89,6 +93,20 @@ public class YeuCauXacNhan
 
     /// <summary>Người dùng xe bấm "Không phải tôi" → nghi mất xe.</summary>
     public bool NguoiDungXeBaoKhongPhai => ChuXeDongY == false;
+
+    /// <summary>Số giây còn được bấm "Tôi bấm nhầm" (0 = không được): đúng người vừa bấm, trong 60 giây, chưa rút lại.</summary>
+    public int SoGiayRutLaiCon(int taiKhoanId, DateTime bayGio) =>
+        NguoiDungXeBaoKhongPhai && RutLaiLuc is null && ChuXeTraLoiId == taiKhoanId && ChuXeTraLoiLuc is DateTime luc
+            ? Math.Max(0, (int)Math.Ceiling((luc.AddSeconds(SoGiayRutLai) - bayGio).TotalSeconds)) : 0;
+
+    /// <summary>"Tôi bấm nhầm". Câu trả lời cũ vẫn giữ trong DB để tra cứu, chỉ ghi thêm lúc rút lại.</summary>
+    public void RutLai(int taiKhoanId, DateTime bayGio)
+    {
+        if (SoGiayRutLaiCon(taiKhoanId, bayGio) == 0)
+            throw new LoiNghiepVu(LoaiLoi.XungDot, "KHONG_RUT_LAI_DUOC",
+                $"Chỉ sửa được trong {SoGiayRutLai} giây sau khi bấm. Hãy nhờ bảo vệ ở cổng ra kiểm tra giấy tờ.");
+        RutLaiLuc = bayGio;
+    }
 
     private void KiemTraConMo(DateTime bayGio)
     {

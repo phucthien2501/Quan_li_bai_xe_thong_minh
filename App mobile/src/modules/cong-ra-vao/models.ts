@@ -41,7 +41,7 @@ export interface LuotCong { id: number; xeId: number; trangThai: TrangThaiLuot; 
 export interface KhungBien { x: number; y: number; rong: number; cao: number }
 
 /**
- * Yêu cầu xác nhận xe ra (60 giây), gửi mọi người được dùng xe: ai trả lời trước thì tính.
+ * Yêu cầu xác nhận xe ra (60 giây), gửi chủ xe.
  * nguoiDungXe*: người trả lời đầu tiên. quanLy*: Admin mở barrier thủ công (UC-A10). null = chưa trả lời.
  */
 export interface YeuCauXacNhan {
@@ -58,6 +58,8 @@ export interface YeuCauXacNhan {
   nguoiDungXeTraLoi: string | null;
   quanLyDongY: boolean | null;
   quanLyTraLoi: string | null;
+  /** Lần tới cổng này có ảnh camera (bảo vệ gõ tay thì không có). */
+  coAnhRa?: boolean;
 }
 
 export interface SuKienCong {
@@ -84,6 +86,13 @@ export interface LuotGui {
   /** Yêu cầu xác nhận ra gần nhất của lượt (để báo "đã hết hạn lúc …" khi mở từ thông báo cũ). */
   yeuCauKetQua?: 'CHO' | 'DONG_Y' | 'TU_CHOI' | 'HET_HAN' | null;
   yeuCauHetHanLuc?: string | null;
+  /** Vừa báo "Không phải tôi": còn rutLaiConGiay giây để bấm "Tôi bấm nhầm". null = không có nút. */
+  rutLaiYeuCauId?: number | null;
+  rutLaiConGiay?: number;
+  /** Lúc bảo vệ bấm "Đã giữ xe, đưa về bãi" cho xe nghi mất. null = chưa. */
+  giuXeLuc?: string | null;
+  /** Đang xem là chủ xe và bảo vệ đã giữ xe: hiện nút "Xe đã an toàn, bỏ nghi mất". */
+  boNghiMatDuoc?: boolean;
 }
 
 export interface RaVaoCuaToi { bayGio: string; dangCho: YeuCauXacNhan[]; lichSu: LuotGui[] }

@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '@/app/AppContext';
 import { hienThiBienSo } from '@/shared/utils/format';
 import type { ChiDan } from '@/modules/tim-xe/models';
-import type { KetQuaCong, LuotCong } from '../models';
+import type { KetQuaCong, LuotCanXuLy as LuotCho, LuotCong } from '../models';
 import { TEN_TRANG_THAI_LUOT } from '../models';
 import { ThongBao } from '@/shared/ui/ui';
+import { useTaiDuLieu } from '@/shared/ui/useTaiDuLieu';
 import { dinhDangNgay } from '@/shared/utils/format';
-import { soId, toSang, useKhiMoTuThongBao, useThamSoMotLan } from '@/shared/ui/useDichDen';
-import { chupKhung, lietKeCamera, NguonFileVideo, NguonWebcam, type INguonHinh } from '../camera/nguonHinh';
+import { toSang } from '@/shared/ui/useDichDen';
+import { cameraDaNho, cameraLanTruoc, chupKhung, lietKeCamera, NguonFileVideo, NguonWebcam, nhoCamera, nhoDaTat, type INguonHinh } from '../camera/nguonHinh';
 
 /** Giá trị đã chốt trong đề cương v10: quét mỗi 1 giây, cùng một biển trong 30 giây chỉ xử lý một lần. */
 const CHU_KY_MS = 1_000;
@@ -15,16 +16,17 @@ const CHONG_LAP_MS = 30_000;
 const SO_DONG_VUA_QUET = 6;
 
 export type Cong = 'vao' | 'ra';
-/** ok: mời vào · ra: mời ra · cho: đang chờ xác nhận trên app · thanhtoan: chờ trả phí quá hạn · goi / dk / loi: từ chối · nghi: AI chưa chắc. */
-type Loai = 'ok' | 'ra' | 'cho' | 'thanhtoan' | 'goi' | 'dk' | 'nghi' | 'loi';
+/** ok: mời vào · ra: mời ra · cho: đang chờ xác nhận trên app · thanhtoan: chờ trả phí quá hạn · goi / dk / loi: từ chối · nghi: AI chưa chắc · mat: bấm "Không phải tôi", giữ xe. */
+type Loai = 'ok' | 'ra' | 'cho' | 'thanhtoan' | 'goi' | 'dk' | 'nghi' | 'loi' | 'mat';
 interface DongQuet { luc: Date; bienSo: string; loai: Loai; nhan: string }
 /** Kết quả đang hiện: kq của backend + trạng thái mới nhất của lượt (cổng ra) + ảnh lúc ra vừa chụp. */
-interface HienThi { kq: KetQuaCong; loai: Loai; thongDiep: string; anhRa: string | null; anhGoc: File | null; nhanLuc: number }
+interface HienThi { kq: KetQuaCong; loai: Loai; thongDiep: string; anhRa: string | null; anhGoc: File | null; nhanLuc: number; /** Chủ xe vừa rút lại "Không phải tôi": chờ thấy lại xe rồi hỏi lần nữa. */ bamNham?: boolean }
 
 /** Kết quả backend → kiểu khung hiện trên màn hình. Lý do từ chối lấy đúng câu backend trả (XeVaoUseCase / XeRaUseCase). */
 export function phanLoai(kq: KetQuaCong): Loai {
   if (kq.loai === 'RA') {
     if (kq.choQua) return 'ra';
+    if (kq.nghiMat) return 'mat';
     if (kq.dangChoXacNhan) return 'cho';
     if (kq.choThanhToan) return 'thanhtoan';
   } else if (kq.choQua) return 'ok';
@@ -37,7 +39,7 @@ export function phanLoai(kq: KetQuaCong): Loai {
 
 const NHAN: Record<Loai, string> = {
   ok: 'Đã cho vào', ra: 'Đã cho ra', cho: 'Chờ xác nhận app', thanhtoan: 'Chờ trả phí',
-  goi: 'Chưa mua gói', dk: 'Chưa đăng ký', nghi: 'Chờ quản lý', loi: 'Từ chối',
+  goi: 'Chưa mua gói', dk: 'Chưa đăng ký', nghi: 'Chờ chọn biển', loi: 'Từ chối', mat: 'Không phải chủ xe',
 };
 
 const gioPhut = (d: Date | string) => new Date(d).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
@@ -70,6 +72,7 @@ export function CameraCongPage({ cong }: { cong: Cong }) {
   const [vuaQuet, setVuaQuet] = useState<DongQuet[]>([]);
   const [dem, setDem] = useState({ qua: 0, tuChoi: 0 });
   const [goTay, setGoTay] = useState('');
+  const [tinGiu, setTinGiu] = useState<string | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
   const [msAi, setMsAi] = useState<number | null>(null);
   const [gio, setGio] = useState(new Date());
@@ -80,6 +83,11 @@ export function CameraCongPage({ cong }: { cong: Cong }) {
   useEffect(() => { void lietKeCamera().then(setCamera).catch(() => setCamera([])); }, []);
   // Đổi cổng (vào ↔ ra) thì bắt đầu lại từ đầu
   useEffect(() => { setHien(null); setChiDan(null); setVuaQuet([]); setDem({ qua: 0, tuChoi: 0 }); daXuLy.current.clear(); }, [cong]);
+
+  // Máy trạm: mở lại đúng camera đã chọn lần trước, trừ khi bảo vệ đã tắt
+  const viTri = `cong.${cong}`;
+  useEffect(() => { const id = cameraDaNho(viTri); if (id) setNguon(new NguonWebcam(id, 'Camera đã chọn')); }, [viTri]);
+  useEffect(() => { if (dangQuet) nhoCamera(viTri, video.current); }, [dangQuet, viTri]);
 
   // Đổi nguồn: đóng nguồn cũ, mở nguồn mới, tự bắt đầu quét
   useEffect(() => {
@@ -102,15 +110,15 @@ export function CameraCongPage({ cong }: { cong: Cong }) {
   const hienKetQua = useCallback(async (kq: KetQuaCong, anh: File | null) => {
     const loai = phanLoai(kq);
     setHien((cu) => { if (cu?.anhRa) URL.revokeObjectURL(cu.anhRa); return { kq, loai, thongDiep: kq.thongDiep, anhRa: anh && cong === 'ra' ? URL.createObjectURL(anh) : null, anhGoc: anh, nhanLuc: Date.now() }; });
-    setChiDan(null);
+    setChiDan(null); setTinGiu(null);
     ghiDong(kq.bienSo ?? kq.ungVien?.[0] ?? '—', loai);
-    // Chờ quản lý chọn biển / chờ người dùng xác nhận: barie đóng, xe chưa đi được nên tạm dừng quét
-    if (loai === 'nghi' || loai === 'cho' || loai === 'thanhtoan') setDangQuet(false);
+    // Chờ chọn biển / chờ người dùng xác nhận / đang giữ xe: barie đóng, xe chưa đi được nên tạm dừng quét
+    if (loai === 'nghi' || loai === 'cho' || loai === 'thanhtoan' || loai === 'mat') setDangQuet(false);
     if (kq.loai === 'VAO' && kq.choQua && kq.luotGuiId) setChiDan(await services.timXe.layChiDan(kq.luotGuiId).catch(() => null));
   }, [services, cong, ghiDong]);
 
-  // Cổng ra đang chờ xác nhận trên app: hỏi trạng thái lượt mỗi 2 giây
-  const luotCho = hien && (hien.loai === 'cho' || hien.loai === 'thanhtoan') ? hien.kq.luotGuiId : null;
+  // Cổng ra đang chờ xác nhận trên app, hoặc đang giữ xe (chờ bảo vệ mở tay): hỏi trạng thái lượt mỗi giây
+  const luotCho = hien && (hien.loai === 'cho' || hien.loai === 'thanhtoan' || hien.loai === 'mat') ? hien.kq.luotGuiId : null;
   useEffect(() => {
     if (!luotCho) return;
     const t = setInterval(async () => {
@@ -120,13 +128,20 @@ export function CameraCongPage({ cong }: { cong: Cong }) {
       const doi = (loai: Loai, thongDiep: string) => {
         setHien((h) => (h ? { ...h, loai, thongDiep } : h));
         ghiDong(bien, loai);
-        if (loai !== 'thanhtoan') setDangQuet(!!nguon);
+        if (loai !== 'thanhtoan' && loai !== 'mat') setDangQuet(!!nguon);
       };
-      if (l.trangThai === 'DA_RA') doi('ra', 'Người dùng xe đã xác nhận trên app');
+      if (l.trangThai === 'DA_RA') doi('ra', hien?.loai === 'mat' ? 'Bảo vệ đã kiểm tra và mở barie thủ công' : 'Chủ xe đã đồng ý cho xe ra');
+      else if (hien?.loai === 'mat') {
+        if (l.trangThai !== 'DANG_GUI') return;
+        // Chủ xe bấm nhầm: barie vẫn đóng, camera quét lại; thấy xe còn ở cổng thì mới gửi yêu cầu mới
+        daXuLy.current.delete(bien);
+        setHien((h) => (h ? { ...h, loai: 'loi', bamNham: true, thongDiep: 'Chủ xe báo vừa bấm nhầm "Không phải tôi"' } : h));
+        setDangQuet(!!nguon);
+      }
       else if (l.trangThai === 'CHO_THANH_TOAN' && hien?.loai !== 'thanhtoan') doi('thanhtoan', 'Đã xác nhận nhưng còn phí quá hạn: trả trên app rồi quét lại');
-      else if (l.trangThai === 'NGHI_MAT') doi('loi', 'Chủ xe báo KHÔNG PHẢI họ lấy xe: giữ xe lại, báo bảo vệ');
-      else if (l.trangThai === 'DANG_GUI') doi('loi', 'Hết thời gian, không ai xác nhận: barie không mở. Quản lý kiểm tra rồi bấm "Mở barie thủ công".');
-    }, 2_000);
+      else if (l.trangThai === 'NGHI_MAT') doi('mat', 'Chủ xe vừa bấm "Không phải tôi" trên app');
+      else if (l.trangThai === 'DANG_GUI') doi('loi', 'Hết thời gian, không ai xác nhận: barie không mở. Kiểm tra rồi bấm "Mở barie thủ công".');
+    }, 1_000);
     return () => clearInterval(t);
   }, [luotCho, services, hien?.kq.bienSo, hien?.loai, nguon, ghiDong]);
 
@@ -166,7 +181,11 @@ export function CameraCongPage({ cong }: { cong: Cong }) {
       const bienSoAiDoc = hienTai?.kq.bienSo ?? hienTai?.kq.ungVien?.[0] ?? null;
       const anhGoc = hienTai?.anhGoc ?? null;
       const doTinCay = hienTai?.kq.doTinCay ?? null;
-      const kq = cong === 'vao' ? await services.congRaVao.xeVao(bienSo.trim()) : await services.congRaVao.xeRa(bienSo.trim());
+      // Cổng ra: gửi kèm khung hình đang thấy để chủ xe có ảnh mà quyết định (không có camera thì chỉ gửi biển)
+      const v = video.current, c = canvas.current;
+      const anhLucGui = cong === 'ra' && nguon && v && c ? await chupKhung(v, c).catch(() => null) : null;
+      const kq = cong === 'vao' ? await services.congRaVao.xeVao(bienSo.trim())
+        : anhLucGui ? await services.congRaVao.xeRaBangAnh(anhLucGui, bienSo.trim()) : await services.congRaVao.xeRa(bienSo.trim());
       if (anhGoc && bienSoAiDoc && doTinCay != null && kq.luotGuiId != null &&
           bienSoAiDoc.replace(/[\s.\-]/g, '').toUpperCase() !== bienSo.trim().replace(/[\s.\-]/g, '').toUpperCase()) {
         try {
@@ -176,9 +195,9 @@ export function CameraCongPage({ cong }: { cong: Cong }) {
         }
       }
       if (kq.bienSo) daXuLy.current.set(kq.bienSo, Date.now());
-      await hienKetQua(kq, null);
+      await hienKetQua(kq, anhLucGui);
       setGoTay('');
-      if (nguon && phanLoai(kq) !== 'cho') setDangQuet(true);
+      if (nguon && !['cho', 'mat'].includes(phanLoai(kq))) setDangQuet(true);
     } catch (e) { setLoi((e as Error).message); }
   }
 
@@ -188,27 +207,25 @@ export function CameraCongPage({ cong }: { cong: Cong }) {
     setNguon(new NguonWebcam(gt || null, cam?.ten ?? 'Camera mặc định'));
   }
 
-  const kb = hien?.kq.khungBien;
-  // Mở từ thông báo Admin (quá 60 giây không ai xác nhận, người dùng báo "Không phải tôi"): ?luot=123
-  const [thamSo] = useThamSoMotLan('luot');
-  const [luotMo, setLuotMo] = useState<number | null>(null);
-  useKhiMoTuThongBao(thamSo, true, (t) => setLuotMo(soId(t.luot)));
-
-  const tenCong = cong === 'vao' ? 'Cổng vào' : 'Cổng ra';
-  async function xuatDuLieuAi() {
-    try {
-      const blob = await services.congRaVao.xuatDuLieuHuanLuyenBienSo();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a'); a.href = url; a.download = 'du-lieu-huan-luyen-bien-so.zip'; a.click();
-      URL.revokeObjectURL(url);
-    } catch (e) { setLoi((e as Error).message); }
+  /** Đã giữ xe nghi mất: quét xe tiếp theo; 30 giây tới bỏ qua chính xe này vì nó còn đang được dắt khỏi cổng. */
+  function daGiuXe() {
+    const bien = hien?.kq.bienSo;
+    if (bien) daXuLy.current.set(bien, Date.now());
+    setTinGiu(`Đã giữ xe ${bien ? hienThiBienSo(bien) : ''} và báo chủ xe. Dắt xe vào khu còn chỗ, camera khu sẽ tự ghi nhận.`);
+    setHien(null); setDangQuet(!!nguon);
   }
+
+  /** Ngắt hẳn camera. Kết quả đang chờ (chọn biển, chờ xác nhận) vẫn giữ để xử lý nốt. */
+  function tatCamera() { setNguon(null); setDangQuet(false); setLoi(null); nhoDaTat(viTri); }
+
+  const kb = hien?.kq.khungBien;
+  const [luotMo, setLuotMo] = useState<number | null>(null);
+
   return (
     <div className="mc">
       <div className="mc-dau">
-        <h1>Camera {tenCong.toLowerCase()}</h1>
         <span className="mc-goi-y">Tự quét mỗi 1 giây · chống đọc lặp 30 giây</span>
-        <span className="mc-chip"><span className={`mc-cham ${dangQuet ? 'bat' : ''}`} />{nguon ? nguon.ten : 'Chưa chọn nguồn'}</span>
+        <span className="mc-chip"><span className={`mc-cham ${dangQuet ? 'bat' : ''}`} />{nguon ? nguon.ten : 'Camera đang tắt'}</span>
         <select className="mc-chon" value="" onChange={(e) => chonNguon(e.target.value)} aria-label="Chọn nguồn hình">
           <option value="" disabled>Nguồn ▾</option>
           {camera.length === 0 && <option value="">Camera mặc định</option>}
@@ -216,10 +233,10 @@ export function CameraCongPage({ cong }: { cong: Cong }) {
           <option value="__file">File video…</option>
         </select>
         <input ref={oFile} type="file" accept="video/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setNguon(new NguonFileVideo(f)); e.target.value = ''; }} />
-        <button className="mc-chip" onClick={() => void xuatDuLieuAi()}>Xuất dữ liệu AI</button>
-        <button className="mc-chip" onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())}>Toàn màn hình ⛶</button>
+        {nguon && <button className="mc-chip" onClick={tatCamera}>Tắt camera</button>}
       </div>
 
+      {cong === 'ra' && <DanhSachCanXuLy dangMo={luotMo} mo={setLuotMo} />}
       {cong === 'ra' && luotMo !== null && <LuotCanXuLy luotGuiId={luotMo} dong={() => setLuotMo(null)} />}
 
       <div className="mc-khung">
@@ -228,14 +245,14 @@ export function CameraCongPage({ cong }: { cong: Cong }) {
             <video ref={video} playsInline onLoadedMetadata={(e) => { const v = e.currentTarget; if (v.videoWidth) setTiLe(v.videoWidth / v.videoHeight); }} />
             {!nguon && (
               <div className="mc-trong">
-                <p>Chọn nguồn hình để bắt đầu quét</p>
+                <p>Camera {cong === 'vao' ? 'cổng vào' : 'cổng ra'} đang tắt: gõ tay biển số bên dưới</p>
                 <div className="hang-nut">
-                  <button className="nut" onClick={() => chonNguon(camera[0]?.id ?? '')}>Mở camera</button>
+                  <button className="nut" onClick={() => chonNguon(cameraLanTruoc(viTri) ?? camera[0]?.id ?? '')}>Mở camera</button>
                   <button className="nut nut-phu" onClick={() => oFile.current?.click()}>Chọn file video</button>
                 </div>
               </div>
             )}
-            {kb && hien && (
+            {nguon && kb && hien && (
               <div className={`mc-hop mc-${hien.loai}`} style={{ left: `${kb.x * 100}%`, top: `${kb.y * 100}%`, width: `${kb.rong * 100}%`, height: `${kb.cao * 100}%` }}>
                 <span>{hienThiBienSo(hien.kq.bienSo ?? '?')}{hien.kq.doTinCay != null && ` · ${Math.round(hien.kq.doTinCay * 100)}%`}</span>
               </div>
@@ -258,12 +275,12 @@ export function CameraCongPage({ cong }: { cong: Cong }) {
 
         <aside className="mc-ben">
           {hien ? <KhungKetQua h={hien} chiDan={chiDan} gio={gio} chon={guiTay}
-                               boQua={() => { setHien(null); setDangQuet(!!nguon); }} />
-            : <div className="mc-kq mc-cho-xe"><div className="mc-tt">Đang chờ xe</div><p className="mo">Biển số cần nằm rõ trong khung hình.</p></div>}
+                               boQua={() => { setHien(null); setDangQuet(!!nguon); }} daGiu={daGiuXe} />
+            : <div className="mc-kq mc-cho-xe">{tinGiu && <ThongBao loai="ok">{tinGiu}</ThongBao>}<div className="mc-tt">Đang chờ xe</div><p className="mo">Biển số cần nằm rõ trong khung hình.</p></div>}
           <div className="mc-dem">
             <div><b>{dem.qua}</b><span>{cong === 'vao' ? 'Đã cho vào' : 'Đã cho ra'}</span></div>
             <div><b>{dem.tuChoi}</b><span>Từ chối</span></div>
-            <div><b>{vuaQuet.filter((d) => d.loai === 'nghi' || d.loai === 'cho').length}</b><span>{cong === 'vao' ? 'Chờ quản lý' : 'Đã gửi xác nhận'}</span></div>
+            <div><b>{vuaQuet.filter((d) => d.loai === 'nghi' || d.loai === 'cho').length}</b><span>{cong === 'vao' ? 'Chờ chọn biển' : 'Đã gửi xác nhận'}</span></div>
           </div>
           <div className="the">
             <h3>Vừa quét</h3>
@@ -285,15 +302,16 @@ export function CameraCongPage({ cong }: { cong: Cong }) {
 const TIEU_DE: Record<Loai, { icon: string; tt: string }> = {
   ok: { icon: '✓', tt: 'Mời vào' }, ra: { icon: '✓', tt: 'Mời ra' }, cho: { icon: '…', tt: 'Đang chờ xác nhận trên app' },
   thanhtoan: { icon: '₫', tt: 'Chờ trả phí quá hạn' }, goi: { icon: '!', tt: 'Không cho vào' }, dk: { icon: '✕', tt: 'Không cho vào' },
-  nghi: { icon: '?', tt: 'AI chưa chắc · chờ quản lý' }, loi: { icon: '!', tt: 'Barie không mở' },
+  nghi: { icon: '?', tt: 'AI chưa chắc · chọn biển đúng' }, loi: { icon: '!', tt: 'Barie không mở' },
+  mat: { icon: '✕', tt: 'Nghi mất xe · barie không mở' },
 };
 
-function KhungKetQua({ h, chiDan, gio, chon, boQua }: {
-  h: HienThi; chiDan: ChiDan | null; gio: Date; chon: (b: string) => void; boQua: () => void;
+function KhungKetQua({ h, chiDan, gio, chon, boQua, daGiu }: {
+  h: HienThi; chiDan: ChiDan | null; gio: Date; chon: (b: string) => void; boQua: () => void; daGiu: () => void;
 }) {
   const { kq, loai } = h;
   const t = TIEU_DE[loai];
-  const tinCay = kq.doTinCay != null ? `AI đọc ${Math.round(kq.doTinCay * 100)}%` : 'Quản lý nhập tay';
+  const tinCay = kq.doTinCay != null ? `AI đọc ${Math.round(kq.doTinCay * 100)}%` : 'Nhập tay';
   // Đếm ngược theo số giây server trả (không so giờ hai máy, tránh lệch đồng hồ / múi giờ)
   const conLai = kq.soGiayConLai != null ? Math.max(0, kq.soGiayConLai - Math.floor((gio.getTime() - h.nhanLuc) / 1000)) : null;
   return (
@@ -311,10 +329,17 @@ function KhungKetQua({ h, chiDan, gio, chon, boQua }: {
           {chiDan && (
             <div className="mc-khu">
               <div className="mc-khu-chu">{chiDan.khu}</div>
-              <div><b>Khu được chỉ</b><div className="mo">Giữ chỗ tới {gioPhut(chiDan.hetHanLuc)}</div></div>
+              <div><b>{chiDan.maO ? `Đỗ ở ô ${chiDan.maO}` : 'Khu được chỉ'}</b><div className="mo">Giữ chỗ tới {gioPhut(chiDan.hetHanLuc)}</div></div>
               <div className="mc-mui">➜</div>
             </div>
           )}
+        </>
+      )}
+      {loai === 'mat' && (
+        <>
+          <div className="mc-chinh">KHÔNG PHẢI CHỦ XE</div>
+          <div className="mc-phu mc-nhan-manh">Giữ xe lại, không cho ra. {h.thongDiep}.</div>
+          {kq.luotGuiId && <GiuXe luotGuiId={kq.luotGuiId} khiXong={daGiu} />}
         </>
       )}
       {kq.loai === 'RA' && kq.thoiGianVao && (
@@ -326,7 +351,19 @@ function KhungKetQua({ h, chiDan, gio, chon, boQua }: {
         </>
       )}
       {(loai === 'thanhtoan' || (loai === 'loi' && kq.loai === 'RA')) && <div className="mc-phu mc-nhan-manh">{h.thongDiep}</div>}
+      {h.bamNham && kq.bienSo && (
+        <>
+          <div className="mc-phu">Xe còn ở cổng thì hỏi lại chủ xe (camera tự hỏi sau tối đa 30 giây).</div>
+          <div className="hang-nut"><button type="button" className="nut" onClick={() => chon(kq.bienSo!)}>Hỏi lại chủ xe ngay</button></div>
+        </>
+      )}
       {loai === 'loi' && kq.loai === 'RA' && kq.luotGuiId && <MoBarieTay luotGuiId={kq.luotGuiId} />}
+      {loai === 'mat' && kq.luotGuiId && (
+        <>
+          <div className="mc-phu">Người lấy xe đúng là chủ xe? Kiểm tra giấy tờ rồi mới mở barie:</div>
+          <MoBarieTay luotGuiId={kq.luotGuiId} />
+        </>
+      )}
       {loai === 'goi' && (
         <>
           <div className="mc-chinh">Xe chưa mua gói gửi xe</div>
@@ -354,13 +391,53 @@ function KhungKetQua({ h, chiDan, gio, chon, boQua }: {
   );
 }
 
+/**
+ * Bảo vệ không có hộp thư thông báo như Admin, nên các lượt đang vướng ở cổng ra (hết 60 giây, nghi mất, chờ trả phí)
+ * hiện thẳng thành danh sách để bấm xử lý; tải lại trang cũng không mất.
+ */
+function DanhSachCanXuLy({ dangMo, mo }: { dangMo: number | null; mo: (luotGuiId: number) => void }) {
+  const { services } = useApp();
+  const ds = useTaiDuLieu<LuotCho[]>(async () => (await services.congRaVao.layManHinhCong()).canXuLy ?? [], [], 5_000);
+  if (ds.loi) return <ThongBao loai="loi">Không tải được lượt cần xử lý: {ds.loi}</ThongBao>;
+  if (!ds.duLieu?.length) return null;
+  return (
+    <section className="the mc-xu-ly" aria-label="Danh sách lượt cần xử lý">
+      <h3>Cần xử lý ({ds.duLieu.length})</h3>
+      {ds.duLieu.map((l) => (
+        <div key={l.luotGuiId} className="xe-dau">
+          <span><b>{hienThiBienSo(l.bienSo)}</b> <span className="mo">· {TEN_TRANG_THAI_LUOT[l.trangThai]} · {l.lyDo}</span></span>
+          <button type="button" className="nut nut-phu nut-nho" disabled={dangMo === l.luotGuiId} onClick={() => mo(l.luotGuiId)}>Xử lý</button>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** Xe nghi mất: bảo vệ giữ xe, đưa về bãi. Xe vẫn nghi mất, chỉ chủ xe bỏ được trên app; bấm lại không báo trùng. */
+function GiuXe({ luotGuiId, khiXong }: { luotGuiId: number; khiXong: () => void }) {
+  const { services } = useApp();
+  const [dangGui, setDangGui] = useState(false);
+  const [loi, setLoi] = useState<string | null>(null);
+  async function giu() {
+    setDangGui(true); setLoi(null);
+    try { await services.congRaVao.giuXeNghiMat(luotGuiId); khiXong(); }
+    catch (e) { setLoi((e as Error).message); setDangGui(false); }
+  }
+  return (
+    <>
+      <div className="hang-nut"><button type="button" className="nut" disabled={dangGui} onClick={() => void giu()}>{dangGui ? 'Đang gửi…' : 'Đã giữ xe, đưa về bãi'}</button></div>
+      {loi && <div className="chu-loi">{loi}</div>}
+    </>
+  );
+}
+
 /** Mở barie thủ công (UC-A10) ngay tại màn hình cổng ra: hết 60 giây không ai xác nhận, nghi mất đã kiểm tra, app / AI lỗi. Bắt buộc lý do. */
 /**
- * Khung "Lượt cần xử lý" (mở từ thông báo): biển số, lý do, ảnh đối chứng, nút mở barie tay.
+ * Khung "Lượt cần xử lý": biển số, lý do, ảnh đối chứng. Bảo vệ có thêm nút mở barie tay; Admin (trang Báo mất xe) chỉ xem.
  * Lượt đã kết thúc (xe đã ra) thì chỉ hiện trạng thái, không có nút.
  */
-function LuotCanXuLy({ luotGuiId, dong }: { luotGuiId: number; dong: () => void }) {
-  const { services } = useApp();
+export function LuotCanXuLy({ luotGuiId, dong }: { luotGuiId: number; dong: () => void }) {
+  const { services, phien } = useApp();
   const [luot, setLuot] = useState<LuotCong | null>(null);
   const [tt, setTt] = useState<{ bienSo: string | null; lyDo: string | null }>({ bienSo: null, lyDo: null });
   const [anhRa, setAnhRa] = useState<string | null>(null);
@@ -388,7 +465,7 @@ function LuotCanXuLy({ luotGuiId, dong }: { luotGuiId: number; dong: () => void 
     <section className="the mc-xu-ly" data-dich="luot-can-xu-ly" aria-label="Lượt cần xử lý">
       <div className="xe-dau">
         <div>
-          <div className="mo">Lượt cần xử lý · mở từ thông báo</div>
+          <div className="mo">Lượt cần xử lý</div>
           <div className="bien-so">{tt.bienSo ? hienThiBienSo(tt.bienSo) : `Lượt #${luotGuiId}`}</div>
         </div>
         <span className="hang-nut" style={{ marginTop: 0 }}>
@@ -403,7 +480,12 @@ function LuotCanXuLy({ luotGuiId, dong }: { luotGuiId: number; dong: () => void 
           <p className="mo">Vào bãi lúc {dinhDangNgay(luot.thoiGianVao)}</p>
           {xong
             ? <ThongBao loai="tin">Lượt này đã kết thúc: xe đã ra lúc {dinhDangNgay(luot.thoiGianRa)}. Không cần xử lý nữa.</ThongBao>
-            : <><DoiChung luotGuiId={luotGuiId} coAnhVao={luot.coAnhVao} anhRa={anhRa} /><MoBarieTay luotGuiId={luotGuiId} /></>}
+            : <><DoiChung luotGuiId={luotGuiId} coAnhVao={luot.coAnhVao} anhRa={anhRa} />{phien?.vaiTro === 'BAO_VE' ? <>
+                {luot.trangThai === 'NGHI_MAT' && (luot.giuXeLuc
+                  ? <p>Đã giữ xe lúc {dinhDangNgay(luot.giuXeLuc)}, chờ chủ xe bỏ nghi mất trên app.</p>
+                  : <GiuXe luotGuiId={luotGuiId} khiXong={dong} />)}
+                <MoBarieTay luotGuiId={luotGuiId} /></>
+                : <p className="mo">Cần mở barie thì báo bảo vệ xử lý ở màn hình Cổng ra.</p>}</>}
         </>
       )}
     </section>

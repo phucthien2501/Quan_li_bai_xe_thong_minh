@@ -88,7 +88,7 @@ public sealed class DoThiBanDo
     /// <summary>Độ dài (mét) giữa hai nút: khoảng cách theo pixel ảnh nhân MetMoiPx.</summary>
     public double DoDai(Nut a, Nut b) => Math.Round(Math.Sqrt(Math.Pow((a.X - b.X) * RongAnh, 2) + Math.Pow((a.Y - b.Y) * CaoAnh, 2)) * MetMoiPx, 2);
 
-    /// <summary>Nút và cạnh dạng BaiXe dùng (NutRow, DuongNganNhat.Canh). khuTheoMa: mã sơ đồ (R, S, HAM) → id khu trong DB.</summary>
+    /// <summary>Nút và cạnh dạng BaiXe dùng (NutRow, DuongNganNhat.Canh). khuTheoMa: mã sơ đồ (R, S, B1, B2) → id khu trong DB.</summary>
     public (IReadOnlyList<NutRow> Nut, IReadOnlyList<DuongNganNhat.Canh> Canh) ChoBaiXe(IReadOnlyDictionary<string, int> khuTheoMa)
     {
         var theoMa = CacNut.ToDictionary(n => n.Ma);

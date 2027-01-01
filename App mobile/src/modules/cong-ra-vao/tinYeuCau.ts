@@ -14,12 +14,17 @@ function gioPhut(s: string | null | undefined): string | null {
   return `${String(vn.getUTCHours()).padStart(2, '0')}:${String(vn.getUTCMinutes()).padStart(2, '0')}`;
 }
 
+/** Câu giải thích cho chủ xe khi xe nghi mất: trước và sau khi bảo vệ giữ được xe (giống tinNghiMat của web). */
+export const tinNghiMat = (l: Pick<LuotGui, 'giuXeLuc'>) => l.giuXeLuc
+  ? `Bảo vệ đã giữ xe an toàn lúc ${dinhDangNgay(l.giuXeLuc)} và đưa về bãi. Xe chưa ra cổng được cho tới khi bạn bỏ nghi mất.`
+  : 'Bạn đã báo "Không phải tôi" nên cổng ra không mở cho xe này. Muốn lấy xe, hãy gặp bảo vệ ở cổng ra để kiểm tra giấy tờ.';
+
 /** Mở yêu cầu xác nhận nhưng yêu cầu không còn chờ: nói rõ trạng thái hiện tại, KHÔNG có nút làm tiếp. */
 export function tinYeuCauDaKetThuc(l: LuotGui): { loai: 'tin' | 'canh'; noiDung: string } {
   const bien = hienThiBienSo(l.bienSo);
   const gio = gioPhut(l.yeuCauHetHanLuc);
   if (l.trangThai === 'DA_RA') return { loai: 'tin', noiDung: `Yêu cầu xác nhận của xe ${bien} đã xong: xe đã ra bãi lúc ${dinhDangNgay(l.thoiGianRa)}.` };
-  if (l.trangThai === 'NGHI_MAT') return { loai: 'canh', noiDung: `Xe ${bien} đã được báo "Không phải tôi". Cổng không mở, Admin đang kiểm tra.` };
+  if (l.trangThai === 'NGHI_MAT') return { loai: 'canh', noiDung: `Xe ${bien} đã được báo "Không phải tôi". ${l.giuXeLuc ? 'Bảo vệ đã giữ xe và đưa về bãi.' : 'Cổng không mở, bảo vệ đang giữ xe để kiểm tra.'}` };
   if (l.yeuCauKetQua === 'HET_HAN')
     return { loai: 'canh', noiDung: `Yêu cầu xác nhận của xe ${bien} đã hết hạn${gio ? ` lúc ${gio}` : ''}, cổng không mở. Admin đang xử lý.` };
   return { loai: 'tin', noiDung: `Yêu cầu xác nhận của xe ${bien} đã kết thúc. Trạng thái hiện tại: ${TEN_TRANG_THAI_LUOT[l.trangThai]}.` };

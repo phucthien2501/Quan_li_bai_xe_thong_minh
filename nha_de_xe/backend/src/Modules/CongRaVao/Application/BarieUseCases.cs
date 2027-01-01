@@ -22,7 +22,7 @@ public class LayLuotCongUseCase(ICongRaVaoRepository repo)
     {
         var l = await repo.TimLuotAsync(luotGuiId, ct)
                 ?? throw new LoiNghiepVu(LoaiLoi.KhongTimThay, "KHONG_THAY_LUOT", "Không tìm thấy lượt gửi.");
-        return new LuotCongDto(l.Id, l.XeId, l.TrangThai, l.ThoiGianVao, l.ThoiGianRa, l.AnhVao is not null, l.AnhRa is not null);
+        return new LuotCongDto(l.Id, l.XeId, l.TrangThai, l.ThoiGianVao, l.ThoiGianRa, l.AnhVao is not null, l.AnhRa is not null, l.GiuXeLuc);
     }
 }
 
@@ -34,5 +34,16 @@ public class LayAnhDoiChungUseCase(ICongRaVaoRepository repo, IKhoAnhCong kho)
         var l = await repo.TimLuotAsync(luotGuiId, ct);
         var khoa = loai == "vao" ? l?.AnhVao : loai == "ra" ? l?.AnhRa : null;
         return khoa is null ? null : await kho.MoAsync(khoa, ct);
+    }
+}
+
+/// <summary>Chủ xe xem ảnh camera cổng ra vừa chụp để biết ai đang lấy xe. Không có quyền dùng xe thì như không có ảnh.</summary>
+public class LayAnhCongRaChoChuXeUseCase(ICongRaVaoRepository repo, NhaXe.Modules.GoiCho.Contracts.IGoiChoModule goiCho, IKhoAnhCong kho)
+{
+    public async Task<Stream?> ThucHienAsync(int taiKhoanId, int luotGuiId, CancellationToken ct = default)
+    {
+        var l = await repo.TimLuotAsync(luotGuiId, ct);
+        if (l?.AnhRa is null || !(await goiCho.LayNguoiDungXeAsync(l.XeId, ct)).Contains(taiKhoanId)) return null;
+        return await kho.MoAsync(l.AnhRa, ct);
     }
 }

@@ -22,6 +22,9 @@ public class TaiKhoanDbContext : DbContext
             e.Property(x => x.Id).HasColumnName("id");
             e.Property(x => x.HoTen).HasColumnName("ho_ten");
             e.Property(x => x.Sdt).HasColumnName("sdt");
+            e.Property(x => x.TenDangNhap).HasColumnName("ten_dang_nhap").HasMaxLength(50).IsUnicode(false); // V031
+            e.Property(x => x.KhuTrucId).HasColumnName("khu_truc_id"); // V031
+            e.Property(x => x.CongTruc).HasColumnName("cong_truc").HasMaxLength(3).IsUnicode(false); // V034
             e.Property(x => x.Email).HasColumnName("email");
             // BCrypt hash hiện tại dài 60 ký tự; giới hạn theo cột VARCHAR(255) trong SQL.
             // Không bao giờ map/lưu mật khẩu gốc vào entity.

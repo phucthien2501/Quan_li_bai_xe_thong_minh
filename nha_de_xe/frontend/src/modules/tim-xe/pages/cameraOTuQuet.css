@@ -1,0 +1,7 @@
+/* Trang bảo vệ: camera góc cao tự quét ô đỗ. Khung màu trên hình là KhungO, dùng chung với trang Camera ô đỗ (Admin). */
+.cq-luoi { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+.cq-o { border: 2px solid; border-radius: 8px; padding: 6px 4px; text-align: center; font-size: .78rem; line-height: 1.3; }
+.cq-o b { display: block; font-size: .95rem; }
+.cq-o.trong { border-color: var(--phu-bac-ha); background: var(--ok-nen); }
+.cq-o.co-xe { border-color: var(--chinh); background: var(--loi-nen); }
+.cq-o.chua { border-style: dashed; }

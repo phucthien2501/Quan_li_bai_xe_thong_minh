@@ -3,8 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { ThongBao } from '@/shared/ui/ui';
 import { useApp } from '@/app/AppContext';
 import { KhungXacThuc } from '../components/KhungXacThuc';
-import { ONhapSdt } from '@/shared/ui/ONhapSdt';
-import { loiSdt } from '@/shared/utils/sdt';
+import { laTenDangNhap, loiSdt } from '@/shared/utils/sdt';
 import { duongMacDinh } from '../duongDan';
 
 export function DangNhapPage() {
@@ -16,15 +15,15 @@ export function DangNhapPage() {
   const [loi, setLoi] = useState<string | null>(null);
   const [dangGui, setDangGui] = useState(false);
 
-  if (phien) return <Navigate to={duongMacDinh(phien.vaiTro)} replace />;
+  if (phien) return <Navigate to={duongMacDinh(phien)} replace />;
 
   async function gui(e: FormEvent) {
     e.preventDefault();
-    const ls = loiSdt(sdt); if (ls) { setLoi(ls); return; }
+    const ls = laTenDangNhap(sdt) ? null : loiSdt(sdt.replace(/[\s.()-]/g, '').replace(/^\+?84(?=\d{9}$)/, '0')); if (ls) { setLoi(ls); return; }
     setDangGui(true); setLoi(null);
     try {
       const p = await dangNhap(sdt, matKhau);
-      nav(duongMacDinh(p.vaiTro));
+      nav(duongMacDinh(p));
     } catch (er) { setLoi((er as Error).message); }
     finally { setDangGui(false); }
   }
@@ -39,7 +38,9 @@ export function DangNhapPage() {
         {thongBaoPhien && <ThongBao loai="canh-bao">{thongBaoPhien}</ThongBao>}
         <div className="xt-truong">
           <label htmlFor="sdt">Số điện thoại</label>
-          <ONhapSdt id="sdt" className="o-nhap" required value={sdt} onChange={setSdt} />
+          <input id="sdt" className="o-nhap" required maxLength={50} autoComplete="username" autoCapitalize="none" spellCheck={false}
+                 placeholder="Nhập số điện thoại" value={sdt} onChange={(e) => setSdt(e.target.value)} />
+          <span className="xt-ghi-chu">Bảo vệ: nhập tên đăng nhập của khu, ví dụ KhuR.</span>
         </div>
         <div className="xt-truong">
           <label htmlFor="mk">Mật khẩu</label>

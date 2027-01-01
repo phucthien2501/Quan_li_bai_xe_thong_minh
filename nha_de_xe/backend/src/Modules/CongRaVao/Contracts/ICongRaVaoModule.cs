@@ -17,7 +17,7 @@ public interface ICongRaVaoModule
 
     /// <summary>
     /// Ghi khu mới nhất vào luot_gui (bản sao nhanh, đề cương v10). CHỈ module TimXe gọi; TimXe vẫn sở hữu lịch sử vi_tri_xe.
-    /// khuId = null: xoá khu. Lượt đã đóng thì bỏ qua. nguon: CAMERA_KHU / NGUOI_DUNG / ADMIN.
+    /// khuId = null: xoá khu. Lượt đã đóng thì bỏ qua. nguon: CAMERA_KHU / CAMERA_O / NGUOI_DUNG / ADMIN.
     /// </summary>
     Task GhiViTriAsync(int luotGuiId, int? khuId, string? nguon, DateTime luc, CancellationToken ct = default);
 

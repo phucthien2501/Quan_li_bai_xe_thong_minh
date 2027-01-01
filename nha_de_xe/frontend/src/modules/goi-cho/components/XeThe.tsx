@@ -1,15 +1,20 @@
+import { BAT_NHOM_GIA_DINH } from '@/shared/tinhNang';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '@/app/AppContext';
 import { kiemTraAnh } from '../utils/anhGiayDangKy';
 import { ChonAnh } from './AnhGiayDangKy';
 import type { XeDuocDung } from '../models';
+import { TEN_TRANG_THAI_LUOT, type LuotGui } from '@/modules/cong-ra-vao/models';
+import { NghiMat } from '@/modules/cong-ra-vao/components/NghiMat';
 import { dinhDangNgay, dinhDangTien, hienThiBienSo, tenLoaiXe } from '@/shared/utils/format';
 import { NhanTrangThai } from './GoiChoUi';
 import { ThongBao } from '@/shared/ui/ui';
 import { HoiXacNhan } from '@/shared/ui/HoiXacNhan';
 
-export function XeThe({ xe, onDoi }: { xe: XeDuocDung; onDoi?: () => Promise<void> | void }) {
+/** luot: lượt gửi đang mở; không có thì chỉ biết xe có trong bãi hay không. */
+export function XeThe({ xe, luot, onDoiLuot, onDoi }: { xe: XeDuocDung; luot?: LuotGui; onDoiLuot?: () => void; onDoi?: () => Promise<void> | void }) {
+  const trangThaiLuot = luot?.trangThai;
   const { services } = useApp();
   const [dangLuuXe, setDangLuuXe] = useState(false);
   const [loiXe, setLoiXe] = useState<string | null>(null);
@@ -32,8 +37,10 @@ export function XeThe({ xe, onDoi }: { xe: XeDuocDung; onDoi?: () => Promise<voi
       <dl className="xe-tt">
         <div><dt>Gói hiện tại</dt><dd>{xe.goiHienTai ?? (xe.conHan ? 'Gói chưa bắt đầu' : 'Chưa có')}</dd></div>
         <div><dt>Hết hạn</dt><dd className={xe.hetHanLuc && !xe.conHan ? 'chu-loi' : ''}>{dinhDangNgay(xe.hetHanLuc)}{xe.hetHanLuc && !xe.conHan && ' (đã hết)'}</dd></div>
-        <div><dt>Trong bãi</dt><dd>{xe.dangTrongBai ? 'Đang gửi' : 'Không'}</dd></div>
+        <div><dt>Trong bãi</dt><dd className={trangThaiLuot === 'NGHI_MAT' ? 'chu-loi' : ''}>{trangThaiLuot ? TEN_TRANG_THAI_LUOT[trangThaiLuot] : xe.dangTrongBai ? 'Đang gửi' : 'Không'}</dd></div>
       </dl>
+
+      {luot?.trangThai === 'NGHI_MAT' && <NghiMat l={luot} khiXong={() => onDoiLuot?.()} />}
 
       {xe.soNgayNo > 0 && (
         <div className="thong-bao thong-bao-loi">
@@ -57,7 +64,7 @@ export function XeThe({ xe, onDoi }: { xe: XeDuocDung; onDoi?: () => Promise<voi
         <div className="thong-bao thong-bao-loi">Xe bị Admin gỡ khỏi hệ thống. Lý do: {boDauCham(xe.lyDoGo) || 'không ghi'}.</div>
       )}
 
-      {xe.laChuXe && xe.trangThaiDuyet !== 'BI_GO' && (
+      {BAT_NHOM_GIA_DINH && xe.laChuXe && xe.trangThaiDuyet !== 'BI_GO' && (
         <div className="xe-chia-se">
           <label className="xe-cong-tac">
             <input type="checkbox" checked={xe.chiaSeNhom} disabled={dangLuuXe || xe.dangTrongBai && xe.chiaSeNhom}

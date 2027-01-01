@@ -139,7 +139,7 @@ public class TimXeRepository(TimXeDbContext db) : ITimXeRepository
         if (luot.Count == 0) return new ThongKeDinhVi(0, 0, 0, 0, 0);
         var dau = (await db.ViTri.AsNoTracking().Where(v => luot.Contains(v.LuotGuiId) && v.Huong == HuongDi.Vao).ToListAsync(ct))
             .GroupBy(v => v.LuotGuiId).Select(g => g.OrderBy(v => v.ThayLuc).ThenBy(v => v.Id).First()).ToList();
-        return new ThongKeDinhVi(luot.Count, dau.Count, dau.Count(v => v.Nguon == NguonGhi.CameraKhu),
+        return new ThongKeDinhVi(luot.Count, dau.Count, dau.Count(v => v.Nguon is NguonGhi.CameraKhu or NguonGhi.CameraO),
             dau.Count(v => v.Nguon == NguonGhi.NguoiDung), dau.Count(v => v.Nguon == NguonGhi.Admin));
     }
 

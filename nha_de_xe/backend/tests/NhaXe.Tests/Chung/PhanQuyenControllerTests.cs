@@ -66,16 +66,29 @@ public class PhanQuyenControllerTests
         Assert.Equal("ADMIN,BAO_VE", role);
     }
 
+    /// <summary>Danh sách ĐẦY ĐỦ API bảo vệ gọi được. Mở thêm hay đóng bớt quyền thì phải sửa ở đây, không để lọt do sơ ý.</summary>
     [Fact]
-    public void VaiTroBaoVe_ChiDuocCapQuyenRiengTrenControllerGiamSat()
+    public void VaiTroBaoVe_ChiGoiDuocGiamSatVaTrucCong()
     {
-        var cacActionCoVaiTroBaoVe = CacAction()
-            .Where(m => VaiTroGoiDuoc(m)?.Contains("BAO_VE") == true)
-            .ToList();
-        Assert.NotEmpty(cacActionCoVaiTroBaoVe);
-        Assert.All(cacActionCoVaiTroBaoVe, action =>
-            Assert.Equal(typeof(NhaXe.Api.Modules.BaiXe.BaoVeBaiXeController), action.DeclaringType));
+        string[] mongDoi =
+        [
+            "AdminCameraOController.NhanDien", "AdminCameraOController.Xem",
+            "AdminCongController.AnhDoiChung", "AdminCongController.GiuXe", "AdminCongController.Luot", "AdminCongController.ManHinh", "AdminCongController.MoTay",
+            "AdminCongController.Ra", "AdminCongController.RaBangAnh", "AdminCongController.Vao", "AdminCongController.VaoBangAnh",
+            "AdminTimXeController.CameraAnh", "AdminTimXeController.CameraBienSo", "AdminTimXeController.ChiDan",
+            "AiBienSoController.LuuMau",
+            "BaoVeBaiXeController.CauHinh", "BaoVeBaiXeController.SoDo",
+            "KhungHinhController.Gui", "KhungHinhController.Lay", "KhungHinhController.Tat",
+            "SoXeKhuController.Lay",
+        ];
+        var thucTe = CacAction().Where(m => VaiTroGoiDuoc(m)?.Contains("BAO_VE") == true)
+            .Select(m => $"{m.DeclaringType!.Name}.{m.Name}").Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(mongDoi, thucTe);
     }
+
+    [Fact]
+    public void Admin_VanGoiDuocMoiApiMoChoBaoVe() =>
+        Assert.All(CacAction().Where(m => VaiTroGoiDuoc(m)?.Contains("BAO_VE") == true), m => Assert.Contains("ADMIN", VaiTroGoiDuoc(m)!));
 
     [Fact]
     public void BaoVe_KhongDuocTruyCapApiChiDanhChoKhachHoacAdmin()
@@ -86,8 +99,9 @@ public class PhanQuyenControllerTests
             .GetMethod("Lay")!));
         Assert.Equal(new HashSet<string> { "ADMIN" }, VaiTroGoiDuoc(typeof(NhaXe.Api.Modules.TaiKhoan.AdminTaiKhoanController)
             .GetMethod("DanhSach")!));
-        Assert.Equal(new HashSet<string> { "ADMIN" }, VaiTroGoiDuoc(typeof(NhaXe.Api.Modules.CongRaVao.AdminCongController)
-            .GetMethod("VaoBangAnh")!));
+        Assert.Equal(new HashSet<string> { "ADMIN" }, VaiTroGoiDuoc(typeof(AdminTimXeController).GetMethod("GanKhu")!));
+        Assert.Equal(new HashSet<string> { "ADMIN" }, VaiTroGoiDuoc(typeof(NhaXe.Api.Modules.AiBienSo.AiBienSoController)
+            .GetMethod("XuatMau")!));
     }
 
     [Fact]

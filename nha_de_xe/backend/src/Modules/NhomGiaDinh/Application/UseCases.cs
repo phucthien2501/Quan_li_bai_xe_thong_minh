@@ -186,3 +186,29 @@ public class GiaiTanNhomUseCase(INhomRepository repo)
         return true;
     }, ct);
 }
+
+/// <summary>Admin xoá tài khoản: thành viên thì rời nhóm; chủ nhóm thì nhóm bị giải tán và các thành viên được báo.</summary>
+public class BoTaiKhoanKhoiNhomUseCase(INhomRepository repo, IThongBaoModule? thongBao = null)
+{
+    public async Task ThucHienAsync(int taiKhoanId, CancellationToken ct = default)
+    {
+        int[] canBao = []; var ten = "";
+        await repo.TrongGiaoDichAsync(async () =>
+        {
+            await repo.XoaMoiYeuCauAsync(taiKhoanId, ct);
+            var nhom = await repo.LayCuaThanhVienAsync(taiKhoanId, ct);
+            if (nhom is null) return true;
+            if (nhom.ChuNhomId == taiKhoanId)
+            {
+                canBao = nhom.ThanhVien.Select(v => v.TaiKhoanId).Where(x => x != taiKhoanId).ToArray();
+                ten = nhom.Ten;
+                repo.Xoa(nhom);
+            }
+            else nhom.RoiNhom(taiKhoanId, taiKhoanId);
+            await repo.LuuAsync(ct);
+            return true;
+        }, ct);
+        foreach (var id in canBao)
+            await BaoNhom.ChayAsync(thongBao, id, $"Nhóm {ten} đã bị giải tán vì tài khoản chủ nhóm không còn.", ct);
+    }
+}

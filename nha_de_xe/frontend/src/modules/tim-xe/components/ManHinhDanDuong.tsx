@@ -7,7 +7,7 @@ import { TheKhu } from './TheKhu';
 import { LOAI_O_TO, LOAI_XE_MAY } from '../soDoBai';
 
 /** Gợi ý chấm khu cùng loại xe, tên bãi theo loại xe. */
-const goiYCham = (loaiXeId: number) => (loaiXeId === LOAI_O_TO ? 'chấm khu ô tô (A–Q)' : 'chấm R, S hoặc Hầm');
+const goiYCham = (loaiXeId: number) => (loaiXeId === LOAI_O_TO ? 'chấm khu ô tô (A–Q)' : 'chấm R, S, B1 hoặc B2');
 const tenBai = (laOTo: boolean) => (laOTo ? 'Bãi ô tô' : 'Bãi xe máy');
 
 const gioPhut = (iso: string) => new Date(iso).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' });
@@ -83,7 +83,7 @@ function DangDan({ p, bayGio, khu, onDoiKhu }: { p: PhienDieuHuong; bayGio: stri
   return (
     <div className="mdd-than">
       <div className="mdd-huong-dan" aria-live="polite">
-        <div className="mdd-cau">Đi tới <strong>{dich.ten}</strong>, còn {dich.conLai} chỗ</div>
+        <div className="mdd-cau">Đi tới <strong>{dich.ten}{p.maO && `, ô ${p.maO}`}</strong>, còn {dich.conLai} chỗ</div>
         <div className="mo">
           {p.duong ? `Khoảng ${p.duong.tongMet} m từ Cổng vào X` : 'Chưa có đường đi trên sơ đồ'}
           {p.khuGoiYId !== p.khuDich.id && ' · khu tự chọn'}
@@ -129,7 +129,7 @@ function KetThuc({ p, khu, onDong }: { p: PhienDieuHuong; khu: KhuCho[] | undefi
             </svg>
           </div>
           <h2>Đã đến bãi đỗ thành công</h2>
-          <p>Đang đỗ xe tại <strong>{thuc.ten}</strong></p>
+          <p>Đang đỗ xe tại <strong>{thuc.ten}{p.maO && `, ô ${p.maO}`}</strong></p>
           <p className="mo">Vào khu lúc {gioPhut(thuc.vaoLuc)} · đã đỗ <ThoiGianDaDo tu={thuc.vaoLuc} /></p>
         </div>
       )}
@@ -166,7 +166,7 @@ function HetCho({ bienSo, laOTo, khu }: { bienSo: string; laOTo: boolean; khu: K
       <div className="mdd-ket-qua mdd-canh">
         <div className="mdd-bieu-tuong" aria-hidden="true">!</div>
         <h2>{tenBai(laOTo)} đã hết chỗ</h2>
-        <p>Xe {hienThiBienSo(bienSo)} đã qua cổng nhưng {laOTo ? 'các khu ô tô' : 'các khu R, S, Hầm'} đều đã đầy nên chưa chỉ đường được. Vui lòng hỏi nhân viên bãi.</p>
+        <p>Xe {hienThiBienSo(bienSo)} đã qua cổng nhưng {laOTo ? 'các khu ô tô' : 'các khu R, S, B1, B2'} đều đã đầy nên chưa chỉ đường được. Vui lòng hỏi nhân viên bãi.</p>
       </div>
       <BanDoBai khu={khu} loaiXeId={laOTo ? LOAI_O_TO : LOAI_XE_MAY} />
     </div>

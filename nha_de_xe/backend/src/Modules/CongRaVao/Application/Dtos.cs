@@ -15,14 +15,17 @@ public record KetQuaCongDto(string Loai, bool ChoQua, bool DangChoXacNhan, strin
                             string? LoaiBien = null, bool KhopGanDung = false, bool CheDoThuCong = false, bool CanAdmin = false,
                             bool ChoThanhToan = false, int? XeId = null,
                             NhaXe.Modules.AiBienSo.Contracts.KhungBien? KhungBien = null, bool KhongThayBien = false,
-                            DateTime? ThoiGianVao = null, bool CoAnhVao = false);
+                            DateTime? ThoiGianVao = null, bool CoAnhVao = false,
+                            bool NghiMat = false);
 
 /// <summary>Trạng thái một lượt gửi cho màn hình camera cổng ra (hỏi lại mỗi 2 giây trong lúc chờ xác nhận trên app).</summary>
-public record LuotCongDto(int Id, int XeId, string TrangThai, DateTime ThoiGianVao, DateTime? ThoiGianRa, bool CoAnhVao, bool CoAnhRa);
+public record LuotCongDto(int Id, int XeId, string TrangThai, DateTime ThoiGianVao, DateTime? ThoiGianRa, bool CoAnhVao, bool CoAnhRa,
+                          DateTime? GiuXeLuc = null);
 
+/// <param name="CoAnhRa">Lần tới cổng này có ảnh camera: chủ xe xem ảnh rồi mới quyết định cho ra hay không.</param>
 public record YeuCauDto(int Id, int LuotGuiId, int XeId, string BienSo, int ChuXeId, string TenChuXe,
                         DateTime TaoLuc, DateTime HetHanLuc, int SoGiayConLai,
-                        bool? NguoiDungXeDongY, string? NguoiDungXeTraLoi, bool? QuanLyDongY, string? QuanLyTraLoi);
+                        bool? NguoiDungXeDongY, string? NguoiDungXeTraLoi, bool? QuanLyDongY, string? QuanLyTraLoi, bool CoAnhRa = false);
 
 public record SuKienCongDto(int Id, string Loai, string? BienSo, decimal? DoTinCay, string KetQua, string? LyDo, DateTime ThoiGian);
 
@@ -34,8 +37,13 @@ public record ManHinhCongDto(DateTime BayGio, IReadOnlyList<YeuCauDto> DangCho, 
 
 /// <param name="YeuCauKetQua">Kết quả yêu cầu xác nhận ra gần nhất (CHO / DONG_Y / TU_CHOI / HET_HAN), null nếu chưa ra cổng lần nào.</param>
 /// <param name="DangBaoMat">Lượt này đang có báo cáo mất xe chờ Admin xử lý (trang Ra vào hiện "Đã báo", không cho báo lặp).</param>
+/// <param name="RutLaiYeuCauId">Chủ xe vừa báo "Không phải tôi" và còn RutLaiConGiay giây để bấm "Tôi bấm nhầm". null = không có nút.</param>
+/// <param name="GiuXeLuc">Bảo vệ đã giữ xe nghi mất và đưa về bãi lúc này. null = chưa.</param>
+/// <param name="BoNghiMatDuoc">Tài khoản đang xem là chủ xe và bảo vệ đã giữ xe: hiện nút "Xe đã an toàn, bỏ nghi mất".</param>
 public record LuotGuiDto(int Id, int XeId, string BienSo, DateTime ThoiGianVao, DateTime? ThoiGianRa, string TrangThai,
-                         decimal? PhiQuaHan = null, string? YeuCauKetQua = null, DateTime? YeuCauHetHanLuc = null, bool DangBaoMat = false);
+                         decimal? PhiQuaHan = null, string? YeuCauKetQua = null, DateTime? YeuCauHetHanLuc = null, bool DangBaoMat = false,
+                         int? RutLaiYeuCauId = null, int RutLaiConGiay = 0,
+                         DateTime? GiuXeLuc = null, bool BoNghiMatDuoc = false);
 
 /// <summary>Trang Ra vào của khách: yêu cầu cần mình xác nhận và lịch sử ra vào các xe mình được dùng.</summary>
 public record RaVaoCuaToiDto(DateTime BayGio, IReadOnlyList<YeuCauDto> DangCho, IReadOnlyList<LuotGuiDto> LichSu);

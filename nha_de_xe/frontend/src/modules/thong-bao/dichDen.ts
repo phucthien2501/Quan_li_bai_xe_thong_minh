@@ -1,6 +1,8 @@
 // Một chỗ duy nhất quy đổi thông báo → trang cần tới. Trang Thông báo (khách, Admin) và thẻ nổi SignalR đều gọi file này.
 // Backend chỉ lưu hành động nghiệp vụ (hanh_dong) + id đối tượng (tham_chieu_id), KHÔNG lưu đường dẫn trang.
 
+import { BAT_NHOM_GIA_DINH } from '@/shared/tinhNang';
+
 /** Khớp NhaXe.Modules.ThongBao.Contracts.HanhDongThongBao (C#). Đổi bên này thì đổi bên kia. */
 export const HANH_DONG_KHACH = [
   'XAC_NHAN_RA',   // luot_gui_id: xe đang ở cổng ra, xác nhận trong 60 giây
@@ -43,7 +45,7 @@ export const NHAN_HANH_DONG: Partial<Record<HanhDong, string>> = {
   GUI_LAI_GIAY: 'Gửi lại giấy',
   DOI_MAT_KHAU: 'Đổi mật khẩu',
   DUYET_XE: 'Duyệt xe',
-  XU_LY_CONG_RA: 'Mở barie',
+  XU_LY_CONG_RA: 'Xem lượt',
 };
 
 /** Phần thông báo đủ để quyết định nơi tới (dùng chung cho hộp thư và sự kiện SignalR). */
@@ -117,15 +119,16 @@ export function duongDanCho(tb: ThongBaoDich, laAdmin: boolean): string | null {
     case 'XEM_O_KHU': return id === null ? '/so-do' : `/so-do/khu/${id}`;
     case 'MUA_GOI': return `/mua-goi${q('xe')}`;
     case 'GUI_LAI_GIAY': case 'XEM_XE': return `/xe${q('xe')}`;
-    case 'XEM_NHOM': return '/nhom-gia-dinh';
+    case 'XEM_NHOM': return BAT_NHOM_GIA_DINH ? '/nhom-gia-dinh' : null; // nhóm đã tắt: thông báo cũ chỉ để đọc
     case 'DOI_MAT_KHAU': return '/doi-mat-khau';
     case 'DUYET_XE': return id === null ? '/admin/duyet-xe' : `/admin/duyet-xe?tab=cho-duyet&xe=${id}`;
     case 'XEM_XE_ADMIN': return id === null ? '/admin/duyet-xe?tab=da-duyet' : `/admin/duyet-xe?tab=da-duyet&xe=${id}`;
-    case 'XU_LY_CONG_RA': return `/admin/cong/ra${q('luot')}`;
-    case 'XEM_CONG_VAO': return '/admin/cong/vao';
+    // Cổng và camera khu do bảo vệ trực: Admin mở trang quản trị tương ứng để theo dõi
+    case 'XU_LY_CONG_RA': return `/admin/bao-mat-xe${q('luot')}`;
+    case 'XEM_CONG_VAO': return '/admin/bai-xe';
     case 'XEM_DI_SAI_KHU': return `/admin/quan-ly-bai${id === null ? '?muc=di-sai' : `?diSai=${id}`}`;
     case 'XEM_SO_XE_KHU': return '/admin/quan-ly-bai?muc=so-xe';
-    case 'XEM_CAMERA_KHU': return '/admin/camera-khu';
+    case 'XEM_CAMERA_KHU': return '/admin/quan-ly-bai?muc=di-sai';
   }
 }
 

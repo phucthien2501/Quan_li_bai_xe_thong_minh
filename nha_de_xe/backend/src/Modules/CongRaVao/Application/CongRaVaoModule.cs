@@ -14,10 +14,14 @@ public class CongRaVaoModule : ICongRaVaoModule
     public async Task GhiViTriAsync(int luotGuiId, int? khuId, string? nguon, DateTime luc, CancellationToken ct = default)
     {
         if (_repo is null) return;
-        var luot = await _repo.TimLuotAsync(luotGuiId, ct);
-        if (luot is null) return;
-        luot.GhiViTri(khuId, nguon, luc);
-        await _repo.LuuAsync(ct);
+        // Trạng thái lượt có thể vừa đổi (khoá lạc quan): đọc lại rồi ghi, không để mất vị trí xe
+        await ThuLai.ChayAsync(_repo, async () =>
+        {
+            var luot = await _repo.TimLuotAsync(luotGuiId, ct);
+            if (luot is null) return;
+            luot.GhiViTri(khuId, nguon, luc);
+            await _repo.LuuAsync(ct);
+        });
     }
 
     public Task<ThongKeCong> LayThongKeAsync(DateTime tu, DateTime den, CancellationToken ct = default) =>

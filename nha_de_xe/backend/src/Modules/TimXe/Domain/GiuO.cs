@@ -2,9 +2,9 @@ using NhaXe.SharedKernel;
 
 namespace NhaXe.Modules.TimXe.Domain;
 
-// Giữ Ô cho ô tô (V018, bảng giu_o). Bổ sung cho giữ suất KHU (giu_cho_khu): khi camera hướng VÀO của khu ô tô ghi xe vào khu,
-// hệ thống gợi ý một ô trống gần lối vào nhất và giữ ô đó vài phút. Ô đang giữ hiện "Đang đỗ" (nhấp nháy) trên sơ đồ từng ô.
-// PKLot chỉ biết ô trống / có xe, KHÔNG đọc biển, nên "xe nào đỗ ô nào" là suy luận: đúng ô giữ có xe → đã đỗ;
+// Giữ Ô cho ô tô (V018, bảng giu_o). Bổ sung cho giữ suất KHU (giu_cho_khu): khi ô tô qua CỔNG VÀO, hệ thống chọn khu rồi chọn luôn
+// một ô trống gần lối vào nhất của khu và giữ ô đó vài phút (cùng thời hạn với suất khu). Ô đang giữ hiện "Đang đỗ" (nhấp nháy) trên sơ đồ từng ô.
+// AI ô đỗ chỉ biết ô trống / có xe, KHÔNG đọc biển, nên "xe nào đỗ ô nào" là suy luận: đúng ô giữ có xe → đã đỗ;
 // ô khác cùng khu có xe trong lúc đang giữ → đoán xe đó đỗ nhầm ô; người dùng bấm "Tôi đã đỗ ở ô X" để xác nhận / sửa.
 
 public static class TrangThaiGiuO
@@ -15,7 +15,7 @@ public static class TrangThaiGiuO
     /// <summary>Đỗ ô khác cùng khu (đoán từ camera, hoặc người dùng báo). OThucTeId là ô thật.</summary>
     public const string DoOKhac = "DO_O_KHAC";
     public const string HetHan = "HET_HAN";
-    /// <summary>Xe ra khỏi khu / ra cổng trước khi đỗ.</summary>
+    /// <summary>Xe ra cổng / đổi khu trước khi đỗ, hoặc đã đỗ rồi rời ô (khi đó OThucTeId còn giữ ô vừa rời).</summary>
     public const string Huy = "HUY";
 }
 
@@ -38,7 +38,19 @@ public class GiuO
     {
         if (soPhut is < 1 or > 60)
             throw new LoiNghiepVu(LoaiLoi.DuLieuKhongHopLe, "PHUT_GIU_SAI", "Thời gian giữ ô phải từ 1 đến 60 phút.");
-        return new() { OId = oId, KhuId = khuId, LuotGuiId = luotGuiId, BatDauLuc = bayGio, HetHanLuc = bayGio.AddMinutes(soPhut) };
+        return Tao(oId, khuId, luotGuiId, bayGio, bayGio.AddMinutes(soPhut));
+    }
+
+    /// <summary>Giữ tới đúng giờ hetHanLuc (đổi khu đích: theo thời hạn còn lại của suất khu).</summary>
+    public static GiuO Tao(int oId, int khuId, int luotGuiId, DateTime bayGio, DateTime hetHanLuc) =>
+        new() { OId = oId, KhuId = khuId, LuotGuiId = luotGuiId, BatDauLuc = bayGio, HetHanLuc = hetHanLuc };
+
+    /// <summary>Người dùng báo đã đỗ ở ô không được giữ trước (hết giờ giữ, hoặc sang khu khác): ghi thẳng là đã đỗ.</summary>
+    public static GiuO TaoDaDo(int oId, int khuId, int luotGuiId, DateTime bayGio)
+    {
+        var g = Tao(oId, khuId, luotGuiId, bayGio, 1);
+        g.DaDo(oId, bayGio);
+        return g;
     }
 
     public bool ConGiu(DateTime bayGio) => TrangThai == TrangThaiGiuO.DangGiu && bayGio < HetHanLuc;
@@ -59,6 +71,32 @@ public class GiuO
         if (TrangThai is not (TrangThaiGiuO.DaDo or TrangThaiGiuO.DoOKhac)) return;
         OThucTeId = oThucTe;
         TrangThai = oThucTe == OId ? TrangThaiGiuO.DaDo : TrangThaiGiuO.DoOKhac;
+    }
+
+    /// <summary>Ô xe đang đỗ vừa trống: xe đã rời ô.</summary>
+    public void RoiO(DateTime bayGio)
+    {
+        if (ODangDo is null) return;
+        TrangThai = TrangThaiGiuO.Huy;
+        KetThucLuc = bayGio < BatDauLuc ? BatDauLuc : bayGio;
+    }
+
+    /// <summary>Quá khoảng này thì ô sáng lại không còn được coi là của xe cũ.</summary>
+    public static readonly TimeSpan NhoOCu = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// Ô oId vừa có xe mà không ai đang giữ: lượt này vừa rời đúng ô đó (mô hình báo trống nhầm, hoặc xe lùi ra đỗ lại),
+    /// hoặc từng được giữ đúng ô đó nhưng tới muộn quá giờ giữ.
+    /// </summary>
+    public bool TungOO(int oId, DateTime bayGio) => KetThucLuc is DateTime kt && bayGio - kt <= NhoOCu
+        && (TrangThai == TrangThaiGiuO.Huy ? OThucTeId == oId : TrangThai == TrangThaiGiuO.HetHan && OId == oId);
+
+    public void DoLai(int oId, DateTime bayGio)
+    {
+        if (!TungOO(oId, bayGio)) return;
+        OThucTeId = oId;
+        TrangThai = oId == OId ? TrangThaiGiuO.DaDo : TrangThaiGiuO.DoOKhac;
+        KetThucLuc = bayGio;
     }
 
     /// <summary>Ô xe đang đỗ theo lần giữ này (null: chưa đỗ / hết hạn / huỷ).</summary>

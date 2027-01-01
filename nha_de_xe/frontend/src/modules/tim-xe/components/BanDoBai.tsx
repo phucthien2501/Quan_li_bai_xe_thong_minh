@@ -24,7 +24,7 @@ function viTriMuiTen(diem: { x: number; y: number }[], buoc = 46) {
 }
 
 /**
- * Ảnh "Phương án bố trí bãi đỗ xe" + chấm khu xe máy (R, S, Hầm; chấm tròn) và khu ô tô (A–Q; chấm vuông)
+ * Ảnh "Phương án bố trí bãi đỗ xe" + chấm khu xe máy (R, S, B1, B2; chấm tròn) và khu ô tô (A–Q; chấm vuông)
  * + đường đi vẽ bằng SVG đè lên ảnh. SVG dùng viewBox đúng kích thước gốc của ảnh nên co giãn cùng ảnh, nét vẽ không méo.
  * onChamKhu có thì chấm là nút bấm được (người dùng); không có thì chỉ xem (Admin).
  * loaiXeId có (1 ô tô, 2 xe máy): chỉ hiện chấm khu của loại xe đó, icon chạy trên đường là ô tô hay xe máy.
@@ -108,7 +108,7 @@ export function BanDoBai({ khu, duong, khuDichId, khuChonId, hienViTri = false, 
       {nhanCuoi && cuoi && (
         <>
           <div className="diem-cuoi-duong" style={{ left: `${cuoi.x * 100}%`, top: `${cuoi.y * 100}%` }} aria-hidden="true" />
-          <div className="nhan-ghim nhan-dich" style={{ left: `${cuoi.x * 100}%`, top: `${cuoi.y * 100}%` }}>{nhanCuoi}</div>
+          <div className={`nhan-ghim nhan-dich ${cuoi.x > 0.85 ? 'nhan-sat-phai' : ''}`} style={{ left: `${cuoi.x * 100}%`, top: `${cuoi.y * 100}%` }}>{nhanCuoi}</div>
         </>
       )}
 
@@ -120,7 +120,7 @@ export function BanDoBai({ khu, duong, khuDichId, khuChonId, hienViTri = false, 
           : !coSo ? `${c.ten}: chưa đặt sức chứa`
           : `${c.ten}: còn ${k.conLai}/${k.sucChua} chỗ (${TEN_MUC[k.muc]})`;
         const laDich = !!k && k.id === khuDichId;
-        const lop = `diem-khu ${c.loai === 'O_TO' ? 'diem-o-to' : 'diem-xe-may'} muc-${coSo ? k.muc : 'CHUA'} ${laDich ? 'diem-dich' : ''} ${k && k.id === khuChonId ? 'diem-chon' : ''}`;
+        const lop = `diem-khu ${c.loai === 'O_TO' ? 'diem-o-to' : 'diem-xe-may'}${c.ma === 'B1' || c.ma === 'B2' ? ' diem-sat' : ''} muc-${coSo ? k.muc : 'CHUA'} ${laDich ? 'diem-dich' : ''} ${k && k.id === khuChonId ? 'diem-chon' : ''}`;
         const noiDung = <><b>{c.nhan}</b>{coSo && <SoChay gia={k.conLai} />}</>;
         const viTri = { left: `${c.x}%`, top: `${c.y}%` };
         return (

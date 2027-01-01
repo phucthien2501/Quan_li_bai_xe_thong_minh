@@ -14,7 +14,7 @@ public class KhuVuc
     public int LoaiXeId { get; private set; }
     /// <summary>Số xe tối đa của khu (đề cương v10). Tổng các khu cùng loại nên bằng sức chứa của loại xe.</summary>
     public int SucChua { get; private set; }
-    /// <summary>Mã chấm trên ảnh sơ đồ (R, S, HAM; V009). null: khu không có chấm trên ảnh.</summary>
+    /// <summary>Mã chấm trên ảnh sơ đồ (R, S, B1, B2; V009). null: khu không có chấm trên ảnh.</summary>
     public string? MaSoDo { get; private set; }
     /// <summary>false: khu tạm tắt, không được chọn khi chỉ dẫn và không hiện cho người dùng (dữ liệu vẫn giữ).</summary>
     public bool DangDung { get; private set; } = true;
@@ -66,7 +66,7 @@ public class Camera
     public bool DangBat { get; private set; }
     /// <summary>
     /// KHU_VAO: camera soi hướng xe đi VÀO khu. KHU_RA: camera soi hướng xe đi RA khỏi khu (đọc biển bằng Model A + PaddleOCR).
-    /// LOI_VAO_KHU: kiểu cũ, một camera dùng chung hai hướng. GIAM_SAT: nhìn ô đỗ khu ô tô (PKLot).
+    /// LOI_VAO_KHU: kiểu cũ, một camera dùng chung hai hướng. GIAM_SAT: nhìn ô đỗ khu ô tô.
     /// </summary>
     public string VaiTro { get; private set; } = VaiTroCamera.GiamSat;
 
@@ -124,7 +124,7 @@ public class ODo
     public int? Cot { get; private set; }
     /// <summary>
     /// Vị trí ô trên ảnh camera giám sát (cột vung_tren_anh, JSON đa giác tỉ lệ 0..1: [[x1,y1],[x2,y1],[x2,y2],[x1,y2]]).
-    /// Admin gán một lần trên trang Camera ô đỗ; AI PKLot ghép khung nhận diện với vùng này. Có vùng thì phải có CameraId.
+    /// Admin gán một lần trên trang Camera ô đỗ; hoặc camera tự tìm; mô hình ô đỗ so khung nó thấy với vùng này. Có vùng thì phải có CameraId.
     /// </summary>
     public string? VungTrenAnh { get; private set; }
 
@@ -275,7 +275,8 @@ public static class DuongNganNhat
 }
 
 /// <summary>Hình chữ nhật trên ảnh camera, tỉ lệ 0..1 theo chiều rộng / cao ảnh (không phụ thuộc độ phân giải camera).</summary>
-public record VungChuNhat(double X, double Y, double Rong, double Cao)
+/// <param name="DaGiac">Ô nghiêng (camera tự tìm): JSON 4 góc thật, X..Cao là khung đứng bao quanh. null: khung đứng Admin vẽ.</param>
+public record VungChuNhat(double X, double Y, double Rong, double Cao, string? DaGiac = null)
 {
     public static VungChuNhat Tao(double x, double y, double rong, double cao)
     {
@@ -284,15 +285,26 @@ public record VungChuNhat(double X, double Y, double Rong, double Cao)
         return new VungChuNhat(Math.Round(x, 4), Math.Round(y, 4), Math.Round(rong, 4), Math.Round(cao, 4));
     }
 
+    private static string D(double v) => Math.Round(v, 4).ToString("0.####", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>Ô nghiêng theo 4 góc. null: quá nhỏ hoặc nằm ngoài ảnh.</summary>
+    public static VungChuNhat? TaoNghieng(IReadOnlyList<DiemTrenAnh> goc) =>
+        goc.Count is < 3 or > 8 || goc.Any(g => !(Math.Abs(g.X) <= 2 && Math.Abs(g.Y) <= 2)) ? null
+        : TuJson($"[{string.Join(",", goc.Select(g => $"[{D(g.X)},{D(g.Y)}]"))}]") is { Rong: > 0.003, Cao: > 0.003 } v ? v : null;
+
+    /// <summary>Các góc của ô (ô vẽ tay: 4 góc khung đứng).</summary>
+    public IReadOnlyList<DiemTrenAnh> Goc => DaGiac is null
+        ? [new(X, Y), new(X + Rong, Y), new(X + Rong, Y + Cao), new(X, Y + Cao)]
+        : System.Text.Json.JsonSerializer.Deserialize<double[][]>(DaGiac)!.Select(d => new DiemTrenAnh(d[0], d[1])).ToList();
+
     public string ThanhJson()
     {
-        var ci = System.Globalization.CultureInfo.InvariantCulture;
-        string D(double v) => Math.Round(v, 4).ToString("0.####", ci);
+        if (DaGiac is not null) return DaGiac;
         double x2 = X + Rong, y2 = Y + Cao;
         return $"[[{D(X)},{D(Y)}],[{D(x2)},{D(Y)}],[{D(x2)},{D(y2)}],[{D(X)},{D(y2)}]]";
     }
 
-    /// <summary>Đọc đa giác JSON (lấy hình chữ nhật bao quanh). null: không có vùng hoặc JSON hỏng.</summary>
+    /// <summary>Đọc đa giác JSON. null: không có vùng hoặc JSON hỏng.</summary>
     public static VungChuNhat? TuJson(string? json)
     {
         if (string.IsNullOrWhiteSpace(json)) return null;
@@ -300,17 +312,14 @@ public record VungChuNhat(double X, double Y, double Rong, double Cao)
         {
             var diem = System.Text.Json.JsonSerializer.Deserialize<double[][]>(json);
             if (diem is null || diem.Length < 2 || diem.Any(d => d.Length < 2)) return null;
-            double x1 = diem.Min(d => d[0]), y1 = diem.Min(d => d[1]), x2 = diem.Max(d => d[0]), y2 = diem.Max(d => d[1]);
-            return x2 > x1 && y2 > y1 ? new VungChuNhat(Math.Round(x1, 4), Math.Round(y1, 4), Math.Round(x2 - x1, 4), Math.Round(y2 - y1, 4)) : null;
+            double Kep(double v) => Math.Clamp(v, 0, 1);
+            double x1 = Kep(diem.Min(d => d[0])), y1 = Kep(diem.Min(d => d[1])), x2 = Kep(diem.Max(d => d[0])), y2 = Kep(diem.Max(d => d[1]));
+            if (x2 <= x1 || y2 <= y1) return null;
+            var v = new VungChuNhat(Math.Round(x1, 4), Math.Round(y1, 4), Math.Round(x2 - x1, 4), Math.Round(y2 - y1, 4));
+            return v.ThanhJson() == json.Replace(" ", "") ? v : v with { DaGiac = json };
         }
         catch (System.Text.Json.JsonException) { return null; }
     }
 
-    public double Iou(VungChuNhat b)
-    {
-        var ix = Math.Max(0, Math.Min(X + Rong, b.X + b.Rong) - Math.Max(X, b.X));
-        var iy = Math.Max(0, Math.Min(Y + Cao, b.Y + b.Cao) - Math.Max(Y, b.Y));
-        var giao = ix * iy;
-        return giao / (Rong * Cao + b.Rong * b.Cao - giao + 1e-12);
-    }
+    public double Iou(VungChuNhat b) => DaGiacAnh.Iou(Goc, b.Goc);
 }

@@ -30,7 +30,7 @@ describe('ApiDieuHuongService: đường ra', () => {
 });
 
 describe('GiaDieuHuongService: đường ra xe của tôi', () => {
-  const hamB = { id: 12, ten: 'Hầm xe máy B1/B2', loaiXeId: 2, sucChua: 20, soXe: 0, soGiu: 0, conLai: 20, khoangCachTuCong: 90, maSoDo: 'HAM' } as KhuCho;
+  const hamB = { id: 12, ten: 'Khu B1', loaiXeId: 2, sucChua: 20, soXe: 0, soGiu: 0, conLai: 20, khoangCachTuCong: 90, maSoDo: 'B1' } as KhuCho;
 
   it('xe đang ở khu: trả đường từ khu đó, điểm cuối là cổng ra', async () => {
     const s = new GiaDieuHuongService(async () => [hamB], async () => 12);

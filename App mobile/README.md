@@ -138,7 +138,7 @@ npx jest           # test các hàm thuần (đọc ngày giờ, đổi lỗi AP
 | Trả phí quá hạn | `/phi-qua-han/[xeId]` | `/api/xe/{id}/phi-qua-han` |
 | Mua / gia hạn / huỷ gói | `/mua-goi/[xeId]` (`0` = xe đầu tiên đã duyệt) | `/api/goi-cho`, `/api/dang-ky-cho/*`, `/api/xe/{id}/dang-ky` |
 | Sơ đồ chỗ trống | `/so-do` | `/api/so-xe-khu`, `/api/dieu-huong/duong-di` |
-| Nhóm gia đình | `/nhom-gia-dinh` | `/api/nhom-gia-dinh/*` |
+| Nhóm gia đình (đang tắt, xem `src/shared/tinhNang.ts`) | `/nhom-gia-dinh` | `/api/nhom-gia-dinh/*` |
 | Đổi mật khẩu | `/doi-mat-khau` | `PUT /api/auth/mat-khau` |
 | Kiểm tra kết nối | `/kiem-tra-ket-noi` | `/api/health` |
 

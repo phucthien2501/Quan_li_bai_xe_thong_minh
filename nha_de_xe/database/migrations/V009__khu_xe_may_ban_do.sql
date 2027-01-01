@@ -9,6 +9,7 @@
    - Tắt Khu C, Khu D (xe máy của dữ liệu mẫu, không có trên bản đồ thật): chỉ làm MỘT lần (đánh dấu trong cau_hinh),
      để Admin bật lại thì lần chạy sau không tắt nữa.
    - Sức chứa mỗi khu xe máy tối đa 80 (backend cũng kiểm tra khi Admin sửa).
+   - Từ V036 hầm tách thành khu B1 và B2: đã tách rồi thì file này không tạo lại khu HAM.
    Khu ô tô (A, B...) giữ nguyên. Chạy lại nhiều lần vẫn an toàn. db-init.sh tự chạy sau nha-xe.sql.
    ===================================================================== */
 USE NhaXeThongMinh;
@@ -36,6 +37,8 @@ INSERT @khu VALUES
     ('R',   N'Khu R',              60, N'{"x":0.476,"y":0.272}'),
     ('S',   N'Khu S',              40, N'{"x":0.85,"y":0.278}'),
     ('HAM', N'Hầm xe máy B1/B2',   80, N'{"x":0.669,"y":0.62}');
+-- V036 đã tách hầm thành B1, B2: không tạo lại khu chung
+IF EXISTS (SELECT 1 FROM dbo.khu_vuc WHERE ma_so_do IN ('B1', 'B2')) DELETE @khu WHERE ma = 'HAM';
 
 UPDATE kv SET ma_so_do = k.ma
 FROM dbo.khu_vuc kv JOIN @khu k ON kv.ten = k.ten

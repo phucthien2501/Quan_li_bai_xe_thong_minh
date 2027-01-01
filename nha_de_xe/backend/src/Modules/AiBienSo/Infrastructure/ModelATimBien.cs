@@ -28,26 +28,32 @@ public sealed class ModelATimBien : IDisposable
 
     public IReadOnlyList<VungBien> TimBien(AnhRgb anh, float nguong = 0.4f, float nguongIou = 0.45f)
     {
-        // 1. Letterbox: giữ tỉ lệ, đặt giữa khung 640x640
-        var tl = Math.Min((float)KichThuoc / anh.Cao, (float)KichThuoc / anh.Rong);
-        int rongMoi = (int)Math.Round(anh.Rong * tl), caoMoi = (int)Math.Round(anh.Cao * tl);
-        int trai = (KichThuoc - rongMoi) / 2, tren = (KichThuoc - caoMoi) / 2;
-        var co = anh.CatVaCo(0, 0, anh.Rong, anh.Cao, rongMoi, caoMoi);
-        var t = new DenseTensor<float>([1, 3, KichThuoc, KichThuoc]);
-        var buf = t.Buffer.Span;
-        buf.Fill(114f / 255f);
-        int mp = KichThuoc * KichThuoc;
-        for (var y = 0; y < caoMoi; y++)
-            for (var x = 0; x < rongMoi; x++)
-            {
-                int s = (y * rongMoi + x) * 3, d = (y + tren) * KichThuoc + x + trai;
-                buf[d] = co.DiemAnh[s] / 255f; buf[mp + d] = co.DiemAnh[s + 1] / 255f; buf[2 * mp + d] = co.DiemAnh[s + 2] / 255f;
-            }
+        var (t, tl, trai, tren) = Letterbox(anh, KichThuoc);
 
         // 2. Chạy mô hình: đầu ra [1, 5, N] = cx, cy, w, h, điểm
         using var kq = _phien.Run([NamedOnnxValue.CreateFromTensor(_tenDauVao, t)]);
         var o = kq[0].AsTensor<float>();
         return GiaiMaDauRa(o.ToArray(), o.Dimensions[2], tl, trai, tren, anh.Rong, anh.Cao, nguong, nguongIou);
+    }
+
+    /// <summary>Giữ tỉ lệ ảnh, đặt giữa khung vuông viền xám 114, RGB chia 255 (như Ultralytics).</summary>
+    public static (DenseTensor<float> T, float TiLe, int Trai, int Tren) Letterbox(AnhRgb anh, int canh)
+    {
+        var tl = Math.Min((float)canh / anh.Cao, (float)canh / anh.Rong);
+        int rongMoi = (int)Math.Round(anh.Rong * tl), caoMoi = (int)Math.Round(anh.Cao * tl);
+        int trai = (canh - rongMoi) / 2, tren = (canh - caoMoi) / 2;
+        var co = anh.CatVaCo(0, 0, anh.Rong, anh.Cao, rongMoi, caoMoi);
+        var t = new DenseTensor<float>([1, 3, canh, canh]);
+        var buf = t.Buffer.Span;
+        buf.Fill(114f / 255f);
+        int mp = canh * canh;
+        for (var y = 0; y < caoMoi; y++)
+            for (var x = 0; x < rongMoi; x++)
+            {
+                int s = (y * rongMoi + x) * 3, d = (y + tren) * canh + x + trai;
+                buf[d] = co.DiemAnh[s] / 255f; buf[mp + d] = co.DiemAnh[s + 1] / 255f; buf[2 * mp + d] = co.DiemAnh[s + 2] / 255f;
+            }
+        return (t, tl, trai, tren);
     }
 
     /// <summary>Đổi đầu ra YOLO về toạ độ ảnh gốc rồi lọc trùng (NMS). Tách riêng để unit test không cần mô hình.</summary>

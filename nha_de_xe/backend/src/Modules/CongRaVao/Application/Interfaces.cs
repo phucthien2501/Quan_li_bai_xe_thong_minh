@@ -15,6 +15,8 @@ public interface ICongRaVaoRepository
     Task<LuotGui?> TimLuotMoCuaXeAsync(int xeId, CancellationToken ct);
     Task<YeuCauXacNhan?> TimYeuCauAsync(int id, CancellationToken ct);
     Task<YeuCauXacNhan?> TimYeuCauDangChoAsync(int luotGuiId, CancellationToken ct);
+    /// <summary>Lượt gửi này đã có lần bấm "Tôi bấm nhầm" chưa (mỗi lượt chỉ một lần).</summary>
+    Task<bool> DaRutLaiAsync(int luotGuiId, CancellationToken ct);
     /// <summary>Id các yêu cầu còn CHO mà đã quá hạn (tác vụ nền xử lý).</summary>
     Task<IReadOnlyList<int>> LayIdYeuCauQuaHanAsync(DateTime bayGio, CancellationToken ct);
 
@@ -46,8 +48,11 @@ public interface ILuotGuiQuery
 public interface ICongQuery
 {
     /// <summary>Yêu cầu đang chờ, kèm xe của lượt gửi. xeIds = null: mọi xe.</summary>
-    Task<IReadOnlyList<(YeuCauXacNhan YeuCau, int XeId)>> LayYeuCauDangChoAsync(IReadOnlyCollection<int>? xeIds, CancellationToken ct);
+    Task<IReadOnlyList<(YeuCauXacNhan YeuCau, int XeId, bool CoAnhRa)>> LayYeuCauDangChoAsync(IReadOnlyCollection<int>? xeIds, CancellationToken ct);
     Task<IReadOnlyList<SuKienCong>> LaySuKienGanDayAsync(int soDong, CancellationToken ct);
+    /// <summary>Trong các lượt cho trước, lượt nào chủ xe đã dùng quyền "Tôi bấm nhầm".</summary>
+    Task<IReadOnlyList<int>> LayLuotDaRutLaiAsync(IReadOnlyCollection<int> luotIds, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<int>>(Array.Empty<int>());
     Task<IReadOnlyList<LuotGui>> LayLuotCuaXeAsync(IReadOnlyCollection<int> xeIds, int soDong, CancellationToken ct);
     /// <summary>Yêu cầu xác nhận ra gần nhất của từng lượt (trang Ra vào báo "đã hết hạn lúc …" khi mở từ thông báo cũ).</summary>
     Task<IReadOnlyDictionary<int, YeuCauXacNhan>> LayYeuCauGanNhatAsync(IReadOnlyCollection<int> luotIds, CancellationToken ct) =>

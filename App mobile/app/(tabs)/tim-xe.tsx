@@ -1,10 +1,14 @@
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { BanDoBai } from '@/modules/tim-xe/components/BanDoBai';
+import { BanDoPhongTo } from '@/modules/tim-xe/components/BanDoPhongTo';
 import { moManHinhDanDuong, moManHinhDuongRa } from '@/modules/tim-xe/components/DieuHuongToanCuc';
 import { DemNguocGiuCho, MucChoKhu } from '@/modules/tim-xe/components/KhuUi';
 import { TEN_NGUON, type KhuCho, type XeTimXe } from '@/modules/tim-xe/models';
+import { useRaVao } from '@/modules/cong-ra-vao/RaVaoContext';
+import { luotDangMo } from '@/modules/trang-chu/ghepXeTrongBai';
+import { NghiMat } from '@/modules/cong-ra-vao/components/NghiMat';
+import type { LuotGui } from '@/modules/cong-ra-vao/models';
 import { thongDiepLoi } from '@/shared/api/loiApi';
 import { useAuth } from '@/shared/auth/AuthContext';
 import { useNgheThongBao } from '@/shared/realtime/useNgheThongBao';
@@ -29,6 +33,7 @@ export default function TimXeScreen() {
   useNgheThongBao((s) => { if (['VAO', 'RA', 'KHU'].includes(s.loai)) void tx.taiNgam(); });
   const trongBai = tx.duLieu?.xe.filter((x) => x.trongBai) ?? [];
   const ngoaiBai = tx.duLieu?.xe.filter((x) => !x.trongBai) ?? [];
+  const lichSu = useRaVao().duLieu?.lichSu;
   const [dangKeo, setDangKeo] = useState(false);
   const dich = useCuonToi();
 
@@ -104,7 +109,7 @@ export default function TimXeScreen() {
             ? <Text style={kieuChung.mo}>Không có xe nào của bạn đang ở trong bãi.</Text>
             : trongBai.map((x) => (
               <View key={x.xeId} onLayout={dich.ghiViTri(`xe-${x.xeId}`)}>
-                <TheTimXe x={x} bayGio={tx.duLieu!.bayGio} khu={tx.duLieu!.khuXeMay} khiXong={() => void tx.taiNgam()}
+                <TheTimXe x={x} luot={luotDangMo(lichSu, x.xeId)} bayGio={tx.duLieu!.bayGio} khu={tx.duLieu!.khuXeMay} khiXong={() => void tx.taiNgam()}
                   sang={dich.dangSang === `xe-${x.xeId}`} />
               </View>
             ))}
@@ -126,7 +131,7 @@ export default function TimXeScreen() {
   );
 }
 
-function TheTimXe({ x, bayGio, khu, khiXong, sang }: { x: XeTimXe; bayGio: string; khu: KhuCho[]; khiXong: () => void; sang: boolean }) {
+function TheTimXe({ x, luot, bayGio, khu, khiXong, sang }: { x: XeTimXe; luot?: LuotGui; bayGio: string; khu: KhuCho[]; khiXong: () => void; sang: boolean }) {
   const { services } = useAuth();
   const macDinh = x.khuId ?? x.moiVao?.khuId ?? khu[0]?.id ?? 0;
   const [khuChon, setKhuChon] = useState(macDinh);
@@ -153,18 +158,20 @@ function TheTimXe({ x, bayGio, khu, khiXong, sang }: { x: XeTimXe; bayGio: strin
           <Text style={kieuChung.bienSo}>{hienThiBienSo(x.bienSo)}</Text>
           <Text style={kieuChung.moNho}>Vào bãi {dinhDangNgay(x.thoiGianVao)}</Text>
         </View>
-        {!x.hoTroDinhVi ? <Nhan chu="Ô tô" loai="mo" />
+        {luot?.trangThai === 'NGHI_MAT' ? <Nhan chu="Nghi mất xe" loai="loi" />
+          : !x.hoTroDinhVi ? <Nhan chu="Ô tô" loai="mo" />
           : x.khuId ? <Nhan chu="Đã định vị" loai="ok" />
           : dangGiu ? <Nhan chu="Đang giữ chỗ" loai="canh" />
           : <Nhan chu="Chưa rõ khu" loai="loi" />}
       </View>
 
+      {luot?.trangThai === 'NGHI_MAT' && <NghiMat l={luot} />}
       {!x.hoTroDinhVi && <Text style={kieuChung.mo}>Định vị trong khu ô tô chưa hỗ trợ ở phiên bản này.</Text>}
 
       {x.hoTroDinhVi && x.khuId && (
         <View style={s.viTri}>
           <Text style={s.nhanNho}>XE CỦA BẠN Ở</Text>
-          <Text style={s.viTriKhu}>{x.khu}</Text>
+          <Text style={s.viTriKhu}>{x.khu}{x.maO ? ` · ô ${x.maO}` : ''}</Text>
           <Text style={kieuChung.moNho}>Từ {dinhDangNgay(x.vaoKhuLuc)}{x.nguonKhu ? `, ghi nhận bởi ${TEN_NGUON[x.nguonKhu]}` : ''}</Text>
         </View>
       )}
@@ -177,7 +184,7 @@ function TheTimXe({ x, bayGio, khu, khiXong, sang }: { x: XeTimXe; bayGio: strin
       {x.hoTroDinhVi && dangGiu && x.moiVao && (
         <View style={s.viTri}>
           <Text style={s.nhanNho}>MỜI VÀO</Text>
-          <Text style={s.viTriKhu}>{x.moiVao.khu}</Text>
+          <Text style={s.viTriKhu}>{x.moiVao.khu}{x.moiVao.maO ? ` · ô ${x.moiVao.maO}` : ''}</Text>
           <Text style={kieuChung.moNho}>Chỗ được giữ thêm <DemNguocGiuCho hetHanLuc={x.moiVao.hetHanLuc} bayGio={bayGio} /></Text>
         </View>
       )}
@@ -187,7 +194,7 @@ function TheTimXe({ x, bayGio, khu, khiXong, sang }: { x: XeTimXe; bayGio: strin
       )}
 
       {x.duong && (
-        <BanDoBai khu={khu} khuDichId={x.duong.khuId} hienViTri={!x.khuId}
+        <BanDoPhongTo tieuDe={x.khuId ? `Xe đang ở ${x.khu}` : `Đường tới ${x.moiVao?.khu ?? 'khu đỗ'}`} khu={khu} khuDichId={x.duong.khuId} hienViTri={!x.khuId}
           duong={x.khuId ? null : x.duong} />
       )}
 

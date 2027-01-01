@@ -4,7 +4,7 @@ import { duongDanCho, HANH_DONG_ADMIN, HANH_DONG_KHACH, hanhDongCua, nhanHanhDon
 const tb = (p: Partial<ThongBaoDich>): ThongBaoDich => ({ loai: 'RA', noiDung: '', ...p });
 
 describe('duongDanCho: có hanhDong (thông báo mới)', () => {
-  const khach: [string, number | null, string][] = [
+  const khach: [string, number | null, string | null][] = [
     ['XAC_NHAN_RA', 123, '/ra-vao?luot=123&xacNhan=1'],
     ['XEM_LUOT', 123, '/ra-vao?luot=123'],
     ['TRA_PHI', 45, '/phi-qua-han/45'],
@@ -16,7 +16,7 @@ describe('duongDanCho: có hanhDong (thông báo mới)', () => {
     ['MUA_GOI', 45, '/mua-goi?xe=45'],
     ['GUI_LAI_GIAY', 45, '/xe?xe=45'],
     ['XEM_XE', 45, '/xe?xe=45'],
-    ['XEM_NHOM', 7, '/nhom-gia-dinh'],
+    ['XEM_NHOM', 7, null],
     ['DOI_MAT_KHAU', null, '/doi-mat-khau'],
   ];
   it.each(khach)('khách %s (%s) → %s', (hanhDong, thamChieuId, dich) => {
@@ -26,18 +26,18 @@ describe('duongDanCho: có hanhDong (thông báo mới)', () => {
   const admin: [string, number | null, string][] = [
     ['DUYET_XE', 45, '/admin/duyet-xe?tab=cho-duyet&xe=45'],
     ['XEM_XE_ADMIN', 45, '/admin/duyet-xe?tab=da-duyet&xe=45'],
-    ['XU_LY_CONG_RA', 123, '/admin/cong/ra?luot=123'],
-    ['XEM_CONG_VAO', null, '/admin/cong/vao'],
+    ['XU_LY_CONG_RA', 123, '/admin/bao-mat-xe?luot=123'],
+    ['XEM_CONG_VAO', null, '/admin/bai-xe'],
     ['XEM_DI_SAI_KHU', 9, '/admin/quan-ly-bai?diSai=9'],
     ['XEM_SO_XE_KHU', null, '/admin/quan-ly-bai?muc=so-xe'],
-    ['XEM_CAMERA_KHU', null, '/admin/camera-khu'],
+    ['XEM_CAMERA_KHU', null, '/admin/quan-ly-bai?muc=di-sai'],
   ];
   it.each(admin)('Admin %s (%s) → %s', (hanhDong, thamChieuId, dich) => {
     expect(duongDanCho(tb({ hanhDong, thamChieuId }), true)).toBe(dich);
   });
 
-  it('mọi hành động đều có đường dẫn (không sót case)', () => {
-    for (const h of HANH_DONG_KHACH) expect(duongDanCho(tb({ hanhDong: h, thamChieuId: 1 }), false)).toMatch(/^\//);
+  it('mọi hành động đều có đường dẫn (không sót case; nhóm gia đình đang tắt)', () => {
+    for (const h of HANH_DONG_KHACH.filter((x) => x !== 'XEM_NHOM')) expect(duongDanCho(tb({ hanhDong: h, thamChieuId: 1 }), false)).toMatch(/^\//);
     for (const h of HANH_DONG_ADMIN) expect(duongDanCho(tb({ hanhDong: h, thamChieuId: 1 }), true)).toMatch(/^\//);
   });
 
@@ -71,7 +71,7 @@ describe('duongDanCho: thông báo cũ (hanh_dong NULL) suy theo loai', () => {
     ['KET_QUA_DUYET', 'Xe 36C239395 đã được duyệt, bạn có thể mua gói.', '/mua-goi'],
     ['KET_QUA_DUYET', 'Xe 36C239395 bị từ chối: ảnh mờ.', '/xe'],
     ['XE_BI_GO', 'Xe 36C239395 bị gỡ…', '/xe'],
-    ['NHOM', 'Có người xin tham gia nhóm…', '/nhom-gia-dinh'],
+    ['NHOM', 'Có người xin tham gia nhóm…', null],
   ])('khách %s "%s" → %s', (loai, noiDung, dich) => {
     expect(duongDanCho({ loai, noiDung }, false)).toBe(dich);
   });
@@ -79,8 +79,8 @@ describe('duongDanCho: thông báo cũ (hanh_dong NULL) suy theo loai', () => {
   it.each([
     ['XE_CHO_DUYET', 'Có xe mới chờ duyệt: 36C239395', '/admin/duyet-xe'],
     ['KHACH_HUY', 'An đã huỷ gói…', '/admin/duyet-xe?tab=da-duyet'],
-    ['RA', 'Xe 36C239395 ở cổng ra: quá 60 giây không ai xác nhận', '/admin/cong/ra'],
-    ['DOI_SOAT', 'Xe 36C239395 tới cổng vào trong khi đang có lượt gửi chưa kết thúc.', '/admin/cong/vao'],
+    ['RA', 'Xe 36C239395 ở cổng ra: quá 60 giây không ai xác nhận', '/admin/bao-mat-xe'],
+    ['DOI_SOAT', 'Xe 36C239395 tới cổng vào trong khi đang có lượt gửi chưa kết thúc.', '/admin/bai-xe'],
     ['DOI_SOAT', 'Xe 36C239395 vào bãi nhưng mọi khu xe máy đã đầy.', '/admin/quan-ly-bai?muc=so-xe'],
   ])('Admin %s "%s" → %s', (loai, noiDung, dich) => {
     expect(duongDanCho({ loai, noiDung }, true)).toBe(dich);

@@ -11,7 +11,7 @@ Modular Monolith: một API ASP.NET Core trên .NET 10, chia 10 module, mỗi mo
 | `frontend/` | React + TypeScript (Vite). `src/app` (route, khung, composition root), `src/shared` (gọi API, giao diện chung), `src/modules/` (thêm dần) |
 | `database/` | `nha-xe.sql` (tạo mới: cấu hình, gói giá, sơ đồ bãi; **không có tài khoản**) + `migrations/V002..V025` (chạy lại nhiều lần vẫn an toàn; V017: 17 khu ô tô A–Q theo sơ đồ, sức chứa 0 để Admin nhập; V018: sơ đồ từng ô ô tô; V019: chia sẻ / xoá mềm xe; V020: dữ liệu huấn luyện biển số; V021: đếm nhập sai mã khôi phục; V022: cho đăng ký lại biển số của xe đã xoá; V023: lưu báo mất xe để Admin theo dõi; V024: mật khẩu tạm do Admin cấp; V025: đơn thanh toán qua cổng giả lập QR) |
 | `docker/` | Dockerfile API, Dockerfile web, `nginx.conf`, `db-init.sh` |
-| `models/` | File ONNX của Model A, PaddleOCR, PKLot (chép vào khi làm module AI) |
+| `models/` | File ONNX của Model A, PaddleOCR, ô đỗ ô tô (chép vào khi làm module AI) |
 | `docs/` | Kiến trúc module, hình luồng từng module và ghi chú chức năng bổ sung (`Cap-nhat-chuc-nang-theo-danh-sach.md`) |
 
 ## Chạy bằng Docker (cách khuyên dùng)
@@ -27,7 +27,7 @@ docker compose up -d --build
 - API chạy 2 bản; gọi `/api/health` vài lần sẽ thấy `instance` đổi qua lại (NGINX chia tải).
 - Tài khoản: không còn tài khoản demo. Người dùng tự **Tạo tài khoản** trên web (lưu vào bảng `tai_khoan`, mật khẩu bcrypt), đăng ký xong tự đăng nhập.
   Admin đầu tiên: API tạo lúc khởi động nếu CSDL chưa có ADMIN, theo `ADMIN_*` trong `.env` (xem log `api` nếu không đăng nhập được).
-- **Nhân viên bảo vệ**: Admin mở **Hệ thống → Tài khoản** để tạo tài khoản `BAO_VE`; hệ thống sinh mật khẩu tạm một lần và bắt buộc nhân viên đổi mật khẩu sau lần đăng nhập đầu. Sau khi đăng nhập, tài khoản bảo vệ được đưa thẳng tới `/bao-ve`; tài khoản này chỉ xem màn hình giám sát/khu-camera và không có quyền Admin hoặc chức năng của USER. Hướng dẫn quyền/API/migration: [`docs/TAI-KHOAN-VA-PHAN-QUYEN-BAO-VE.md`](docs/TAI-KHOAN-VA-PHAN-QUYEN-BAO-VE.md).
+- **Nhân viên bảo vệ**: Admin mở **Hệ thống → Tài khoản** để tạo tài khoản `BAO_VE`; hệ thống sinh mật khẩu tạm một lần và bắt buộc nhân viên đổi mật khẩu sau lần đăng nhập đầu. Sau khi đăng nhập, tài khoản bảo vệ được đưa thẳng tới `/bao-ve`; tài khoản này dùng màn hình giám sát, cổng vào, cổng ra (đọc biển số, mở barrier tay) và camera khu, không có quyền quản trị hoặc chức năng của USER. Hướng dẫn quyền/API/migration: [`docs/TAI-KHOAN-VA-PHAN-QUYEN-BAO-VE.md`](docs/TAI-KHOAN-VA-PHAN-QUYEN-BAO-VE.md).
 - Quên mật khẩu: API gửi **mã 6 số** tới email lúc đăng ký (không xác minh email). Mặc định thư vào **Mailpit**, hộp thư giả
   xem ở http://localhost:8025 (không gửi ra ngoài). Gửi thật (VPS): điền `SMTP_*` trong `.env` theo hướng dẫn trong `.env.example`.
   Mã hiệu lực 15 phút; nhập sai 5 lần thì mã bị huỷ, 15 phút sau mới xin mã mới (chống dò mã).

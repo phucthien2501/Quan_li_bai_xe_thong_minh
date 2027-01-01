@@ -22,7 +22,7 @@ internal sealed class FakeGoiChoForBaoMat : IGoiChoModule
 internal sealed class FakeCongQueryBaoMat : ICongQuery
 {
     public IReadOnlyList<LuotGui> Luot { get; set; } = [];
-    public Task<IReadOnlyList<(YeuCauXacNhan YeuCau, int XeId)>> LayYeuCauDangChoAsync(IReadOnlyCollection<int>? xeIds, CancellationToken ct) => Task.FromResult<IReadOnlyList<(YeuCauXacNhan, int)>>([]);
+    public Task<IReadOnlyList<(YeuCauXacNhan YeuCau, int XeId, bool CoAnhRa)>> LayYeuCauDangChoAsync(IReadOnlyCollection<int>? xeIds, CancellationToken ct) => Task.FromResult<IReadOnlyList<(YeuCauXacNhan, int, bool)>>([]);
     public Task<IReadOnlyList<SuKienCong>> LaySuKienGanDayAsync(int soDong, CancellationToken ct) => Task.FromResult<IReadOnlyList<SuKienCong>>([]);
     public Task<IReadOnlyList<LuotGui>> LayLuotCuaXeAsync(IReadOnlyCollection<int> xeIds, int soDong, CancellationToken ct) => Task.FromResult<IReadOnlyList<LuotGui>>(Luot.Where(l => xeIds.Contains(l.XeId)).Take(soDong).ToList());
 }

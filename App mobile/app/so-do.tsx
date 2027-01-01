@@ -22,7 +22,7 @@ const LOAI_O_TO = 1;
 const so = (n: number) => dinhDangTien(n).replace(' đ', '');
 
 /**
- * Sơ đồ chỗ trống (giống SoDoChoTrongPage.tsx của web, phần người dùng). Hiện chỉ làm XE MÁY: 3 chấm R, S, Hầm B1/B2.
+ * Sơ đồ chỗ trống (giống SoDoChoTrongPage.tsx của web, phần người dùng). Hiện chỉ làm XE MÁY: 4 chấm R, S, B1, B2.
  * Số trên chấm là chỗ còn trống (đã trừ suất đang giữ cho xe vừa qua cổng). Tự cập nhật mỗi 10 giây.
  * Chạm chấm khu → thẻ khu → "Xem đường đi" từ Cổng vào X (chỉ để xem: không tạo phiên, không giữ suất).
  * Khu ô tô: chưa có chấm trên ảnh ở app, liệt kê bên dưới; chạm một khu → sơ đồ từng ô (o-khu/[khuId]).
@@ -76,7 +76,7 @@ export default function SoDoChoTrongScreen() {
       {chon
         ? <TheKhu khu={chon} cheDo="xem" dangHienDuong={duong?.denKhuId === chon.id}
             onXemDuong={() => void xemDuong(chon.id)} onAnDuong={() => setDuong(null)} onDong={() => setChonId(null)} />
-        : <Text style={kieuChung.mo}>Chạm vào chấm R, S hoặc Hầm để xem chỗ trống và đường đi từ Cổng vào X.</Text>}
+        : <Text style={kieuChung.mo}>Chạm vào chấm R, S, B1 hoặc B2 để xem chỗ trống và đường đi từ Cổng vào X.</Text>}
       {loiDuong && <ThongBao loai="loi">{loiDuong}</ThongBao>}
       {duong && !chon && <Nut kieu="phu" nhan="Ẩn đường" onPress={() => setDuong(null)} />}
 

@@ -38,6 +38,8 @@ public class FakeXeRepository : IXeRepository
         Task.FromResult<IReadOnlyList<Xe>>(Ds.Where(x => x.TrangThaiDuyet == TrangThaiDuyet.ChoDuyet && !x.DaXoa).ToList());
     public Task<int> DemChoDuyetCuaAsync(int taiKhoanId, CancellationToken ct) =>
         Task.FromResult(Ds.Count(x => x.ChuXeId == taiKhoanId && x.TrangThaiDuyet == TrangThaiDuyet.ChoDuyet && !x.DaXoa));
+    public Task<IReadOnlyList<Xe>> LayCuaChuAsync(int taiKhoanId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<Xe>>(Ds.Where(x => x.ChuXeId == taiKhoanId && !x.DaXoa).ToList());
     public void Them(Xe xe) => Ds.Add(xe);
     /// <summary>Id xe còn được bảng khác tham chiếu (lượt gửi, đi sai khu...): DB sẽ chặn xoá.</summary>
     public HashSet<int> KhongXoaDuoc { get; } = new();
@@ -96,15 +98,18 @@ public class FakeTaiKhoanRepository : ITaiKhoanRepository
 {
     public List<TK> Ds { get; } = new();
     public Task<TK?> TimTheoSdtAsync(string sdt, CancellationToken ct) => Task.FromResult(Ds.FirstOrDefault(t => t.Sdt == sdt));
-    public Task<TK?> TimTheoIdAsync(int id, CancellationToken ct) => Task.FromResult(Ds.FirstOrDefault(t => t.Id == id));
+    public Task<TK?> TimTheoTenDangNhapAsync(string khoa, CancellationToken ct) => Task.FromResult(Ds.FirstOrDefault(t => t.TenDangNhap?.Replace("-", "").ToLowerInvariant() == khoa));
+    public Task<TK?> TimTheoIdAsync(int id, CancellationToken ct) => Task.FromResult(Ds.FirstOrDefault(t => t.Id == id && t.TrangThai != TK.DaXoa));
     public Task<bool> TonTaiEmailAsync(string email, CancellationToken ct) => Task.FromResult(Ds.Any(t => t.Email == email));
     public Task<bool> TonTaiSdtKhacAsync(string sdt, int taiKhoanId, CancellationToken ct) => Task.FromResult(Ds.Any(t => t.Id != taiKhoanId && t.Sdt == sdt));
     public Task<bool> TonTaiEmailKhacAsync(string email, int taiKhoanId, CancellationToken ct) => Task.FromResult(Ds.Any(t => t.Id != taiKhoanId && t.Email == email));
     public void Them(TK taiKhoan) => Ds.Add(taiKhoan);
+    public bool ConLichSu { get; set; }
+    public Task<bool> ThuXoaHanAsync(TK taiKhoan, CancellationToken ct) => Task.FromResult(!ConLichSu && Ds.Remove(taiKhoan));
     public Task<IReadOnlyList<TK>> LayNhieuAsync(IEnumerable<int> ids, CancellationToken ct) => Task.FromResult<IReadOnlyList<TK>>(Ds.Where(t => ids.Contains(t.Id)).ToList());
     public Task<IReadOnlyList<TK>> LayTheoVaiTroAsync(string vaiTro, CancellationToken ct) => Task.FromResult<IReadOnlyList<TK>>(Ds.Where(t => t.VaiTro == vaiTro).ToList());
     public Task<IReadOnlyList<TK>> TimKiemAsync(string? tuKhoa, string? trangThai, CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<TK>>(Ds.Where(t => (tuKhoa == null || t.HoTen.Contains(tuKhoa) || t.Sdt.Contains(tuKhoa))
+        Task.FromResult<IReadOnlyList<TK>>(Ds.Where(t => (tuKhoa == null || t.HoTen.Contains(tuKhoa) || (t.Sdt ?? "").Contains(tuKhoa))
             && (trangThai == null || t.TrangThai == trangThai)).ToList());
     public Task LuuAsync(CancellationToken ct) => Task.CompletedTask;
 }

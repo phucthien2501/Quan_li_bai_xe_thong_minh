@@ -17,6 +17,8 @@ public class FakeBaiXeModuleCoO : FakeBaiXeModule, IBaiXeModule
     public void Dat(int oId, string tt) { var i = O.FindIndex(x => x.Id == oId); O[i] = O[i] with { TrangThai = tt }; }
     public Task<IReadOnlyList<OThongTin>> LayOCuaKhuAsync(int khuId, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<OThongTin>>(O.Where(o => o.KhuId == khuId).ToList());
+    public Task<IReadOnlyList<OThongTin>> LayMoiOAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<OThongTin>>(O.ToList());
+    public new Task CapNhatTrangThaiOAsync(int oId, string trangThai, CancellationToken ct = default) { Dat(oId, trangThai); return Task.CompletedTask; }
     public Task<OThongTin?> LayOAsync(int oId, CancellationToken ct = default) => Task.FromResult(O.FirstOrDefault(o => o.Id == oId));
     public Task NguoiDungBaoDaDoAsync(int oId, CancellationToken ct = default) { NguoiDungBao.Add(oId); Dat(oId, "CO_XE"); return Task.CompletedTask; }
 }
@@ -78,9 +80,9 @@ public class GiuOTests
 
     private GiuOChoXe Giu() => new(_bai, _giuO, _ch, _goiCho, _tb);
     private XuLyCameraKhuUseCase Camera() => new(_bai, _cong, _goiCho, _ai, _repo, _ch, _tb, _clock, giuO: Giu());
-    private NgheTrangThaiO Nghe() => new(_giuO, _cong, _goiCho, _bai, _tb, _clock);
+    private NgheTrangThaiO Nghe() => new(_giuO, _cong, _goiCho, _bai, _tb, _clock, _repo);
     private LaySoDoOKhuUseCase SoDo() => new(_bai, _giuO, _goiCho, _cong, _clock);
-    private XacNhanDaDoOUseCase XacNhan() => new(_bai, _giuO, _goiCho, _cong, _clock);
+    private XacNhanDaDoOUseCase XacNhan() => new(_bai, _giuO, _goiCho, _cong, _clock, _repo);
     private Task CoXe(int oId, string nguon = "AI")
     {
         _bai.Dat(oId, "CO_XE");
@@ -212,9 +214,14 @@ public class GiuOTests
     }
 
     [Fact]
-    public async Task XacNhan_XeKhongOKhu_BaoLoi()
+    public async Task XacNhan_KhongCoOGiu_GhiThangXeVaoKhu_XeNgoaiBai_SaiLoai_BaoLoi()
     {
-        Assert.Equal("XE_KHONG_O_KHU", (await Assert.ThrowsAsync<LoiNghiepVu>(() => XacNhan().ThucHienAsync(2, 1))).Ma);
+        await XacNhan().ThucHienAsync(2, 1); // hết giờ giữ hoặc sang khu khác khu được chỉ mới đỗ: vẫn nhận
+        Assert.Equal((TrangThaiGiuO.DaDo, (int?)1), (_giuO.Ds.Single().TrangThai, _giuO.Ds.Single().ODangDo));
+        Assert.Equal((10, (int?)7, NguonGhi.NguoiDung), (_cong.DaGhiViTri.Last().LuotGuiId, _cong.DaGhiViTri.Last().KhuId, _cong.DaGhiViTri.Last().Nguon));
+
+        _bai.Khu[0] = _bai.Khu[0] with { LoaiXeId = 2 };
+        Assert.Equal("SAI_LOAI_KHU", (await Assert.ThrowsAsync<LoiNghiepVu>(() => XacNhan().ThucHienAsync(2, 1))).Ma);
         _cong.TheoXe.Clear();
         Assert.Equal("XE_KHONG_TRONG_BAI", (await Assert.ThrowsAsync<LoiNghiepVu>(() => XacNhan().ThucHienAsync(2, 1))).Ma);
     }

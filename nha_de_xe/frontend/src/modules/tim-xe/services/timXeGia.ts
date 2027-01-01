@@ -2,7 +2,7 @@ import type { KhuCho, MucCho, SoXeKhu } from '../models';
 import type { ITimXeService } from './timXeService';
 
 /**
- * Dữ liệu GIẢ để duyệt giao diện khi backend chưa có khu R, S, Hầm. Chỉ bật khi chạy dev với VITE_DU_LIEU_GIA=1
+ * Dữ liệu GIẢ để duyệt giao diện khi backend chưa có khu R, S, B1, B2. Chỉ bật khi chạy dev với VITE_DU_LIEU_GIA=1
  * (xem container.ts). Các hàm khác chuyển thẳng cho service thật.
  * Có khu ô tô A, B (hiện chấm vuông A, B trên sơ đồ) và khu xe máy mẫu C, D (không có trên ảnh nên KHÔNG hiện).
  */
@@ -28,7 +28,8 @@ export class GiaTimXeService implements ITimXeService {
         khu(3, 'Khu C', 2, 12, 5), khu(4, 'Khu D', 2, 8, 2),
         khu(10, 'Khu R', 2, 60, r, 'R'),
         khu(11, 'Khu S', 2, 40, 0, 'S'),
-        khu(12, 'Hầm xe máy B1/B2', 2, 80, 37, 'HAM'),
+        khu(12, 'Khu B1', 2, 40, 22, 'B1'),
+        khu(13, 'Khu B2', 2, 40, 15, 'B2'),
       ],
     };
   }

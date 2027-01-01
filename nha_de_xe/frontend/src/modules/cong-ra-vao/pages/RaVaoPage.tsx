@@ -8,13 +8,16 @@ import { soId, toSang, useKhiMoTuThongBao, useThamSoMotLan } from '@/shared/ui/u
 import { dinhDangNgay, dinhDangTien, hienThiBienSo } from '@/shared/utils/format';
 import type { LuotGui, YeuCauXacNhan } from '../models';
 import { TEN_TRANG_THAI_LUOT } from '../models';
+import { AnhCongRa } from '../components/AnhCongRa';
+import { NghiMat } from '../components/NghiMat';
 import { DemNguoc } from '../components/DemNguoc';
 import { LoiApi } from '@/shared/models';
 import { HoiXacNhan } from '@/shared/ui/HoiXacNhan';
 
 /**
- * Trang khách "Ra vào": xe ở cổng ra thì bấm "Đúng là tôi" (giống 2FA) hoặc "Không phải tôi" trong 60 giây.
- * Mọi người được dùng xe đều thấy; ai bấm trước thì tính, người sau thấy "Đã được [tên] xác nhận".
+ * Trang khách "Ra vào": xe ở cổng ra thì chủ xe xem ảnh, bấm "Cho xe ra" hoặc "Không phải tôi, giữ xe lại" trong 60 giây.
+ * Lỡ bấm giữ xe thì có "Tôi bấm nhầm" trong 60 giây: gỡ nghi mất, cổng không tự mở, xe phải được thấy lại ở cổng.
+ * Bảo vệ đã giữ xe nghi mất và đưa về bãi thì có nút "Xe đã an toàn, bỏ nghi mất" (không giới hạn thời gian).
  * Còn phí quá hạn thì trả trên app, trả xong barrier tự mở. Tải lại khi có thông báo và mỗi 3 giây.
  */
 export function RaVaoPage() {
@@ -53,6 +56,7 @@ export function RaVaoPage() {
     const l = d.lichSu.find((x) => x.id === luotMo);
     if (!l) { setTinMo({ loai: 'tin', noiDung: 'Lượt gửi này đã cũ, không còn trong 30 lượt gần nhất.' }); return; }
     if (l.trangThai === 'CHO_THANH_TOAN') { toSang(`tra-luot-${l.id}`); return; }
+    if (l.trangThai === 'NGHI_MAT' && toSang(`nghi-mat-luot-${l.id}`)) return;
     toSang(`luot-${l.id}`);
     if (t.xacNhan) setTinMo(tinYeuCauDaKetThuc(l));
   });
@@ -70,6 +74,16 @@ export function RaVaoPage() {
       {rv.duLieu && (
         <>
           {choTra.map((l) => <ChoThanhToan key={l.id} l={l} />)}
+          {rv.duLieu.lichSu.filter((l) => l.rutLaiYeuCauId).map((l) => (
+            <BamNham key={l.rutLaiYeuCauId} l={l} khiXong={(tin) => { setTinMo(tin); void rv.taiLai(); }} />
+          ))}
+
+          {rv.duLieu.lichSu.filter((l) => l.trangThai === 'NGHI_MAT' && !l.rutLaiYeuCauId).map((l) => (
+            <div key={l.id} className="the yeu-cau" data-dich={`nghi-mat-luot-${l.id}`}>
+              <div className="xe-dau"><div className="bien-so">{hienThiBienSo(l.bienSo)}</div><span className="nhan nhan-loi">Nghi mất xe</span></div>
+              <NghiMat l={l} khiXong={() => void rv.taiLai()} />
+            </div>
+          ))}
 
           <h2>Chờ xác nhận ra</h2>
           {rv.duLieu.dangCho.length === 0
@@ -115,7 +129,7 @@ function tinYeuCauDaKetThuc(l: LuotGui): { loai: 'tin' | 'canh-bao'; noiDung: st
   const bien = hienThiBienSo(l.bienSo);
   const gio = l.yeuCauHetHanLuc ? new Date(l.yeuCauHetHanLuc).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : null;
   if (l.trangThai === 'DA_RA') return { loai: 'tin', noiDung: `Yêu cầu xác nhận của xe ${bien} đã xong: xe đã ra bãi lúc ${dinhDangNgay(l.thoiGianRa)}.` };
-  if (l.trangThai === 'NGHI_MAT') return { loai: 'canh-bao', noiDung: `Xe ${bien} đã được báo "Không phải tôi". Cổng không mở, Admin đang kiểm tra.` };
+  if (l.trangThai === 'NGHI_MAT') return { loai: 'canh-bao', noiDung: `Xe ${bien} đã được báo "Không phải tôi". ${l.giuXeLuc ? 'Bảo vệ đã giữ xe và đưa về bãi.' : 'Cổng không mở, bảo vệ đang giữ xe để kiểm tra.'}` };
   if (l.yeuCauKetQua === 'HET_HAN')
     return { loai: 'canh-bao', noiDung: `Yêu cầu xác nhận của xe ${bien} đã hết hạn${gio ? ` lúc ${gio}` : ''}, cổng không mở. Admin đang xử lý.` };
   return { loai: 'tin', noiDung: `Yêu cầu xác nhận của xe ${bien} đã kết thúc. Trạng thái hiện tại: ${TEN_TRANG_THAI_LUOT[l.trangThai]}.` };
@@ -133,6 +147,33 @@ function ChoThanhToan({ l }: { l: LuotGui }) {
       </div>
       <p>Gói đã quá hạn{l.phiQuaHan ? `, còn nợ ${dinhDangTien(l.phiQuaHan)}` : ''}. Trả phí trên app, barrier sẽ tự mở.</p>
       <div className="hang-nut"><Link className="nut" to={`/phi-qua-han/${l.xeId}`}>Trả phí quá hạn</Link></div>
+    </div>
+  );
+}
+
+/** Vừa báo "Không phải tôi" mà bấm nhầm: 60 giây để rút lại. Cổng KHÔNG tự mở, máy ở cổng thấy lại xe mới hỏi lần nữa. */
+function BamNham({ l, khiXong }: { l: LuotGui; khiXong: (tin: { loai: 'tin' | 'canh-bao'; noiDung: string }) => void }) {
+  const { services } = useApp();
+  const [dangGui, setDangGui] = useState(false);
+  async function rutLai() {
+    setDangGui(true);
+    try {
+      await services.congRaVao.rutLaiKhongPhaiToi(l.rutLaiYeuCauId!);
+      khiXong({ loai: 'tin', noiDung: `Đã gỡ nghi mất cho xe ${hienThiBienSo(l.bienSo)}. Cổng chưa mở: chờ máy ở cổng hỏi lại rồi bấm "Cho xe ra".` });
+    } catch (e) { khiXong({ loai: 'canh-bao', noiDung: (e as Error).message }); }
+    finally { setDangGui(false); }
+  }
+  return (
+    <div className="the yeu-cau yeu-cau-khach" data-dich={`nham-luot-${l.id}`}>
+      <div className="xe-dau">
+        <div>
+          <div className="mo">Đã báo không phải bạn, bảo vệ đang giữ xe</div>
+          <div className="bien-so">{hienThiBienSo(l.bienSo)}</div>
+        </div>
+        <DemNguoc soGiay={l.rutLaiConGiay ?? 0} />
+      </div>
+      <p className="mo">Bấm nhầm thì sửa ngay tại đây. Mỗi lần gửi xe chỉ sửa được một lần.</p>
+      <div className="hang-nut"><button className="nut nut-phu" onClick={() => void rutLai()} disabled={dangGui}>Tôi bấm nhầm</button></div>
     </div>
   );
 }
@@ -161,14 +202,16 @@ function XacNhanRa({ y, khiXong }: { y: YeuCauXacNhan; khiXong: () => void }) {
       </div>
       {y.nguoiDungXeDongY === null ? (
         <>
-          <p className="mo">Quá 60 giây không xác nhận thì barrier không mở.</p>
+          <p className="yc-cau-hoi">Bạn có cho xe ra không?</p>
+          <AnhCongRa luotGuiId={y.luotGuiId} coAnh={!!y.coAnhRa} />
+          <p className="mo">Xem ảnh xem có đúng xe và đúng người bạn cho mượn không. Quá 60 giây không trả lời thì barrier không mở.</p>
           {!hoiKhong && <div className="hang-nut">
-            <button className="nut" onClick={() => traLoi(true)} disabled={dangGui}>Đúng là tôi</button>
-            <button className="nut nut-nguy" onClick={() => setHoiKhong(true)} disabled={dangGui}>Không phải tôi</button>
+            <button className="nut" onClick={() => traLoi(true)} disabled={dangGui}>Cho xe ra</button>
+            <button className="nut nut-nguy" onClick={() => setHoiKhong(true)} disabled={dangGui}>Không phải tôi, giữ xe lại</button>
           </div>}
           {/* Hỏi lại ngay trong thẻ: hộp confirm của trình duyệt làm đứng đồng hồ đếm ngược */}
-          {hoiKhong && <HoiXacNhan tieuDe="Xác nhận không phải tôi lấy xe?" noiDung="Barrier không mở, quản lý bãi được báo ngay."
-            nutDongY="Đúng, không phải tôi" ban={dangGui} khiHuy={() => setHoiKhong(false)} khiDongY={() => void traLoi(false)} />}
+          {hoiKhong && <HoiXacNhan tieuDe="Giữ xe lại ở cổng?" noiDung="Xe bị coi là nghi mất, bảo vệ giữ xe và Admin được báo ngay."
+            nutDongY="Đúng, giữ xe lại" ban={dangGui} khiHuy={() => setHoiKhong(false)} khiDongY={() => void traLoi(false)} />}
         </>
       ) : <p className="mo">Đã được {y.nguoiDungXeTraLoi ?? 'người dùng xe'} {y.nguoiDungXeDongY ? 'xác nhận' : 'báo không phải mình'}.</p>}
       {loi && <ThongBao loai="canh-bao">{loi}</ThongBao>}

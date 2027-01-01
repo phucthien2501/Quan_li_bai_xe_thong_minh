@@ -15,6 +15,10 @@ public static class DependencyInjection
         s.AddScoped<XeVaoUseCase>();
         s.AddScoped<XeRaUseCase>();
         s.AddScoped<NguoiDungXeXacNhanUseCase>();
+        s.AddScoped<RutLaiKhongPhaiToiUseCase>();
+        s.AddScoped<GiuXeNghiMatUseCase>();
+        s.AddScoped<BoNghiMatUseCase>();
+        s.AddScoped<LayAnhCongRaChoChuXeUseCase>();
         s.AddScoped<AdminMoTayUseCase>();
         // GoiCho báo đã trả phí quá hạn → mở barrier cho lượt đang chờ thanh toán
         s.AddScoped<NhaXe.SharedKernel.INghe<NhaXe.Modules.GoiCho.Contracts.DaTraPhiQuaHan>, NgheDaTraPhi>();

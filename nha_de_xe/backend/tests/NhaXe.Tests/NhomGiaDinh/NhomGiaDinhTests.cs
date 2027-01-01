@@ -22,6 +22,8 @@ public class FakeNhomRepository : INhomRepository, IThanhVienNhomQuery
         if (co) DaXoaYeuCau.Add((taiKhoanId, yeuCauId));
         return Task.FromResult(co ? 1 : 0);
     }
+    public List<int> DaXoaMoiYeuCau { get; } = [];
+    public Task XoaMoiYeuCauAsync(int taiKhoanId, CancellationToken ct) { DaXoaMoiYeuCau.Add(taiKhoanId); return Task.CompletedTask; }
     public void Them(Nhom n) => Ds.Add(n);
     public void Xoa(Nhom n) => Ds.Remove(n);
     public Task LuuAsync(CancellationToken ct) { SoLanLuu++; return Task.CompletedTask; }
@@ -171,6 +173,7 @@ public class NhomGiaDinhTests
     {
         var n = await TaoAsync(); n.XinThamGia(3, _clock.BayGio); n.XuLyYeuCau(2, 0, true, _clock.BayGio);
         Assert.Contains(2, await new NhomGiaDinhModule(_repo).LayNguoiCungNhomAsync(3));
+        Assert.Empty(await new NhomGiaDinhModule(_repo, new TuyChonNhom(false)).LayNguoiCungNhomAsync(3)); // tắt nhóm: chỉ còn chủ xe
         await new RoiNhomUseCase(_repo).ThucHienAsync(nguoiThucHien, 3);
         Assert.Empty(await new NhomGiaDinhModule(_repo).LayNguoiCungNhomAsync(3));
     }

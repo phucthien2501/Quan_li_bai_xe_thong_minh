@@ -1,4 +1,4 @@
-import type { CameraLenh, CameraBai, CauHinhBai, ChoTrong, KetQuaNhanDienO, KhuLenh, KhuQuanLy, OCamera, OLenh, SoDoBai, TrangThaiO, VungOLenh } from '../models';
+import type { CameraLenh, CameraBai, CauHinhBai, ChoTrong, KetQuaNhanDienO, KetQuaThuO, KhuLenh, KhuQuanLy, OCamera, OLenh, SoDoBai, TrangThaiO, VungO, VungOLenh, OTrenAnh } from '../models';
 import type { IHttpClient } from '@/shared/api/httpClient';
 import type { LoaiXeMa } from '@/shared/models';
 
@@ -24,11 +24,16 @@ export interface IBaiXeService {
   suaCamera(id: number, l: CameraLenh): Promise<void>;
   xoaCamera(id: number): Promise<void>;
   layChoTrong(): Promise<ChoTrong>;
-  /** Camera ô đỗ (AI PKLot): các ô của khu kèm vùng đã gán trên ảnh camera. */
+  /** Camera ô đỗ: các ô của khu kèm vùng đã gán trên ảnh camera. */
   layVungO(khuId: number): Promise<OCamera[]>;
   /** apDung = false: chỉ xem AI thấy gì. true: cập nhật trạng thái các ô đã gán vùng. */
-  nhanDienO(khuId: number, anh: Blob, apDung: boolean): Promise<KetQuaNhanDienO>;
+  /** tuDong: ảnh của camera tự quét, thấy trạng thái mới 3 lần liên tiếp mới đổi. */
+  nhanDienO(khuId: number, anh: Blob, apDung: boolean, tuDong?: boolean): Promise<KetQuaNhanDienO>;
   ganVungO(khuId: number, ds: VungOLenh[]): Promise<number>;
+  /** Trang thử, video: trạng thái các ô đã nhớ trên một khung hình, không đổi trạng thái ô nào. Kết quả cùng thứ tự khung. */
+  thuNhanDienO(anh: File, khung: VungO[]): Promise<KetQuaThuO[]>;
+  /** Tự khoanh ô trống và ô có xe trên ảnh bất kỳ, không đổi dữ liệu. */
+  timO(anh: File): Promise<OTrenAnh[]>;
 }
 
 export class ApiBaiXeService implements IBaiXeService {
@@ -49,10 +54,20 @@ export class ApiBaiXeService implements IBaiXeService {
   xoaCamera(id: number) { return this.http.del<void>(`/api/admin/bai/camera/${id}`); }
   layChoTrong() { return this.http.get<ChoTrong>('/api/bai/cho-trong'); }
   layVungO(khuId: number) { return this.http.get<OCamera[]>(`/api/admin/camera-o/khu/${khuId}`); }
-  nhanDienO(khuId: number, anh: Blob, apDung: boolean) {
+  nhanDienO(khuId: number, anh: Blob, apDung: boolean, tuDong = false) {
     const f = new FormData();
     f.append('anh', anh, anh instanceof File ? anh.name : 'camera.jpg');
-    return this.http.postForm<KetQuaNhanDienO>(`/api/admin/camera-o/khu/${khuId}/nhan-dien?apDung=${apDung}`, f);
+    return this.http.postForm<KetQuaNhanDienO>(`/api/admin/camera-o/khu/${khuId}/nhan-dien?apDung=${apDung}&tuDong=${tuDong}`, f);
+  }
+  thuNhanDienO(anh: File, khung: VungO[]) {
+    const f = new FormData();
+    f.append('anh', anh); f.append('khung', JSON.stringify(khung));
+    return this.http.postForm<KetQuaThuO[]>('/api/admin/camera-o/thu', f);
+  }
+  timO(anh: File) {
+    const f = new FormData();
+    f.append('anh', anh);
+    return this.http.postForm<OTrenAnh[]>('/api/admin/camera-o/tim', f);
   }
   async ganVungO(khuId: number, danhSach: VungOLenh[]) {
     return (await this.http.put<{ soO: number }>(`/api/admin/camera-o/khu/${khuId}/vung`, { danhSach })).soO;

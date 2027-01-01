@@ -5,6 +5,7 @@ import { DangTai, ThongBao } from '@/shared/ui/ui';
 import { useTaiDuLieu } from '@/shared/ui/useTaiDuLieu';
 import { XeThe } from '../components/XeThe';
 import { useApp } from '@/app/AppContext';
+import { useTrangThaiLuot } from '@/modules/cong-ra-vao/useTrangThaiLuot';
 import { soId, toSang, useKhiMoTuThongBao, useThamSoMotLan, useVeKhongMoDuoc } from '@/shared/ui/useDichDen';
 import { hetCho, timChoCon } from '../utils/choCon';
 import { hienThiBienSo, tenLoaiXe } from '@/shared/utils/format';
@@ -13,6 +14,7 @@ export function XeCuaToiPage() {
   const { services } = useApp();
   const ds = useTaiDuLieu(() => services.xe.layDanhSach());
   const bangGia = useTaiDuLieu(() => services.goiCho.layBangGia());
+  const { luot, taiLai: taiLaiLuot } = useTrangThaiLuot();
   const [moForm, setMoForm] = useState(false);
   const [thanhCong, setThanhCong] = useState<string | null>(null);
   const [loiAnh, setLoiAnh] = useState<string | null>(null);
@@ -61,12 +63,12 @@ export function XeCuaToiPage() {
       {ds.dangTai && !ds.duLieu && <DangTai />}
 
       {ds.duLieu && cuaToi.length === 0 && <p className="mo">Chưa có xe nào.</p>}
-      <section className="luoi-xe">{cuaToi.map((x) => <XeThe key={x.xeId} xe={x} onDoi={ds.taiLai} />)}</section>
+      <section className="luoi-xe">{cuaToi.map((x) => <XeThe key={x.xeId} xe={x} luot={luot.get(x.xeId)} onDoiLuot={() => void taiLaiLuot()} onDoi={ds.taiLai} />)}</section>
 
       {chiaSe.length > 0 && (
         <>
           <h2>Xe được chia sẻ trong nhóm</h2>
-          <section className="luoi-xe">{chiaSe.map((x) => <XeThe key={x.xeId} xe={x} />)}</section>
+          <section className="luoi-xe">{chiaSe.map((x) => <XeThe key={x.xeId} xe={x} luot={luot.get(x.xeId)} onDoiLuot={() => void taiLaiLuot()} />)}</section>
         </>
       )}
     </>

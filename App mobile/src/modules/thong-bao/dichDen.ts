@@ -2,6 +2,8 @@
 // Một chỗ duy nhất quy đổi thông báo → màn cần tới. Tab Thông báo và thẻ nổi SignalR đều gọi file này.
 // Khác web: app chỉ dành cho người dùng (hành động Admin → null), đường dẫn là route của app (expo-router).
 
+import { BAT_NHOM_GIA_DINH } from '@/shared/tinhNang';
+
 /** Khớp NhaXe.Modules.ThongBao.Contracts.HanhDongThongBao (C#). Đổi bên này thì đổi bên kia. */
 export const HANH_DONG_KHACH = [
   'XAC_NHAN_RA',   // luot_gui_id: xe đang ở cổng ra, xác nhận trong 60 giây
@@ -88,7 +90,7 @@ export function duongDanCho(tb: ThongBaoDich): string | null {
     case 'XEM_O_KHU': return id === null ? '/so-do' : `/o-khu/${id}`;
     case 'MUA_GOI': return `/mua-goi/${id ?? 0}`;
     case 'GUI_LAI_GIAY': case 'XEM_XE': return `/xe${q('xe')}`;
-    case 'XEM_NHOM': return '/nhom-gia-dinh';
+    case 'XEM_NHOM': return BAT_NHOM_GIA_DINH ? '/nhom-gia-dinh' : null; // nhóm đã tắt: thông báo cũ chỉ để đọc
     case 'DOI_MAT_KHAU': return '/doi-mat-khau';
   }
 }

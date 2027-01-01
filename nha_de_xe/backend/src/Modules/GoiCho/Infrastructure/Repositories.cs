@@ -26,6 +26,9 @@ public class XeRepository : IXeRepository
     public async Task<IReadOnlyList<Xe>> LayChoDuyetAsync(CancellationToken ct) =>
         await _db.Xes.AsNoTracking().Where(x => x.TrangThaiDuyet == TrangThaiDuyet.ChoDuyet && !x.DaXoa).OrderBy(x => x.TaoLuc).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<Xe>> LayCuaChuAsync(int taiKhoanId, CancellationToken ct) =>
+        await _db.Xes.Where(x => x.ChuXeId == taiKhoanId && !x.DaXoa).OrderBy(x => x.Id).ToListAsync(ct);
+
     public Task<int> DemChoDuyetCuaAsync(int taiKhoanId, CancellationToken ct) =>
         _db.Xes.CountAsync(x => x.ChuXeId == taiKhoanId && x.TrangThaiDuyet == TrangThaiDuyet.ChoDuyet && !x.DaXoa, ct);
 

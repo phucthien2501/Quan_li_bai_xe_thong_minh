@@ -12,6 +12,8 @@ public interface IXeRepository
     Task<bool> TonTaiBienSoAsync(string bienSo, CancellationToken ct);
     Task<bool> CoGoiConHanAsync(int xeId, DateTime luc, CancellationToken ct);
     Task<IReadOnlyList<Xe>> LayChoDuyetAsync(CancellationToken ct);
+    /// <summary>Mọi xe chưa xoá của tài khoản, ở mọi trạng thái duyệt.</summary>
+    Task<IReadOnlyList<Xe>> LayCuaChuAsync(int taiKhoanId, CancellationToken ct);
     Task<int> DemChoDuyetCuaAsync(int taiKhoanId, CancellationToken ct);
     void Them(Xe xe);
     /// <summary>

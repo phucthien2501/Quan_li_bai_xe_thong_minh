@@ -71,7 +71,7 @@ export interface SoDoBai {
 
 export interface LoaiXe { id: number; ten: LoaiXeMa }
 /** sucChua: số xe tối đa của khu (khu xe máy dùng để tính mức chỗ và chọn khu). */
-/** maSoDo: mã chấm trên ảnh sơ đồ (R, S, HAM). dangDung = false: khu tạm tắt (không chỉ dẫn xe vào, người dùng không thấy). */
+/** maSoDo: mã chấm trên ảnh sơ đồ (R, S, B1, B2). dangDung = false: khu tạm tắt (không chỉ dẫn xe vào, người dùng không thấy). */
 export interface KhuQuanLy { id: number; ten: string; loaiXeId: number; soO: number; soCamera: number; sucChua: number; maSoDo: string | null; dangDung: boolean }
 export interface OQuanLy {
   id: number; khuId: number; maO: string; maQr: string; cameraId: number | null;
@@ -103,20 +103,29 @@ export const TEN_VAI_TRO_CAMERA: Record<VaiTroCamera, string> = {
   KHU_VAO: 'Camera khu · hướng vào', KHU_RA: 'Camera khu · hướng ra', LOI_VAO_KHU: 'Lối vào khu (2 hướng, cũ)', GIAM_SAT: 'Giám sát',
 };
 
-// ---------- Camera ô đỗ + AI PKLot (Admin) ----------
-
-/** Hình chữ nhật trên ảnh camera, tỉ lệ 0..1 theo chiều rộng / cao ảnh. */
-export interface VungO { x: number; y: number; rong: number; cao: number }
+// ---------- Camera ô đỗ + AI ô đỗ (Admin) ----------
+/** Vị trí ô trên ảnh camera, tỉ lệ 0..1 theo chiều rộng / cao ảnh: khung đứng bao quanh. goc: 4 góc thật của ô nghiêng (AI tự tìm); không có: khung đứng vẽ tay. */
+export interface VungO { x: number; y: number; rong: number; cao: number; goc?: { x: number; y: number }[] | null }
 /** Một ô AI khoanh trên ảnh. oId / maO: ô đã gán vùng trùng với khung này (null: chưa thuộc ô nào). */
 export interface KhungODo extends VungO { chiSo: number; coXe: boolean; doTinCay: number; oId: number | null; maO: string | null }
 /** trangThaiAi: AI thấy gì ở ô này (null: ô chưa gán vùng hoặc không khớp khung nào). daCapNhat: lần này đã đổi trạng thái ô. */
 export interface OCamera {
   oId: number; maO: string; hang: number | null; cot: number | null; vung: VungO | null;
   trangThai: TrangThaiO; trangThaiAi: TrangThaiO | null; doTinCay: number | null; daCapNhat: boolean;
+  /** Camera tự quét: AI đã thấy trạng thái mới mấy lần liên tiếp (đủ 3 mới đổi). */
+  soLanThay?: number;
 }
 export interface KetQuaNhanDienO {
   khuId: number; tenKhu: string; soKhungTrong: number; soKhungCoXe: number; soOCoVung: number; soODaCapNhat: number;
   khung: KhungODo[]; o: OCamera[];
+  /** Camera tự quét: kết quả tự tìm ô của lần này. */
+  tuTim?: TuTimO | null;
 }
+/** oMoi: các ô vừa tự tìm được chỗ. soXeNgoaiO: khu đã hết ô mà vẫn thấy chừng này xe đỗ ngoài. dangTheoDoi: chỗ AI thấy nhưng chưa đủ số lần. */
+export interface TuTimO { oMoi: number[]; soXeNgoaiO: number; dangTheoDoi: { vung: VungO; coXe: boolean; lan: number }[] }
+/** Một ô AI tự khoanh trên ảnh thử. */
+export interface OTrenAnh { vung: VungO; coXe: boolean; doTinCay: number }
+/** Kết quả thử một khung trên ảnh bất kỳ. null: AI không thấy ô ở khung đó. */
+export interface KetQuaThuO { coXe: boolean | null; doTinCay: number | null }
 /** Gán vùng cho ô (x..cao đủ) hoặc bỏ vùng (x = null). */
-export interface VungOLenh { oId: number; x: number | null; y: number | null; rong: number | null; cao: number | null }
+export interface VungOLenh { oId: number; x: number | null; y: number | null; rong: number | null; cao: number | null; goc?: VungO['goc'] }

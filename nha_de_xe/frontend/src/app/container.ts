@@ -9,6 +9,7 @@ import { ApiThongBaoService, type IThongBaoService } from '@/modules/thong-bao/s
 import { FetchHttpClient } from '@/shared/api/httpClient';
 import { ApiNhomGiaDinhService, type INhomGiaDinhService } from '@/modules/nhom-gia-dinh/services/nhomGiaDinhService';
 import { ApiCongRaVaoService, type ICongRaVaoService } from '@/modules/cong-ra-vao/services/congRaVaoService';
+import { ApiKhungHinhService, type IKhungHinhService } from '@/modules/cong-ra-vao/services/khungHinhService';
 import { ApiTimXeService, type ITimXeService } from '@/modules/tim-xe/services/timXeService';
 import { GiaTimXeService } from '@/modules/tim-xe/services/timXeGia';
 import { ApiDieuHuongService, type IDieuHuongService } from '@/modules/tim-xe/services/dieuHuongService';
@@ -35,6 +36,8 @@ export interface Services {
   adminGoiCho: IAdminGoiChoService;
   // module CongRaVao
   congRaVao: ICongRaVaoService;
+  /** Hình camera từ máy trạm tới màn hình giám sát tổng. */
+  khungHinh: IKhungHinhService;
   // module BaiXe
   baiXe: IBaiXeService;
   // module ThongBao
@@ -67,6 +70,7 @@ export function taoServices(): Services {
     goiCho: new ApiGoiChoService(http),
     adminGoiCho: DU_LIEU_GIA ? new GiaAdminGoiChoService(new ApiAdminGoiChoService(http)) : new ApiAdminGoiChoService(http),
     congRaVao: new ApiCongRaVaoService(http),
+    khungHinh: new ApiKhungHinhService(http),
     baiXe: new ApiBaiXeService(http),
     thongBao: new ApiThongBaoService(http),
     thoiGianThuc: new SignalRKenh(),

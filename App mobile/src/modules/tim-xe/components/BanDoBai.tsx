@@ -24,7 +24,7 @@ export const MAU_MUC: Record<MucCho | 'CHUA', string> = { CON_NHIEU: mau.ok, SAP
 const HOP_CHAM = { rong: 88, cao: 48 };
 
 /**
- * Ảnh "Phương án bố trí bãi đỗ xe" + 3 chấm khu xe máy (R, S, Hầm) + đường đi vẽ bằng SVG đè lên ảnh.
+ * Ảnh "Phương án bố trí bãi đỗ xe" + 4 chấm khu xe máy (R, S, B1, B2) + đường đi vẽ bằng SVG đè lên ảnh.
  * SVG dùng viewBox đúng kích thước gốc của ảnh nên co giãn cùng ảnh, nét vẽ không méo.
  * onChamKhu có thì chấm là nút bấm được; không có thì chỉ xem.
  */
@@ -69,7 +69,8 @@ export function BanDoBai({ khu, duong, khuDichId, khuChonId, hienViTri = false, 
         const c = diem[diem.length - 1];
         return (
           <View pointerEvents="none" style={[s.hopCham, { left: c.x * rong - HOP_CHAM.rong / 2, top: c.y * cao - HOP_CHAM.cao / 2 }]}>
-            <View style={s.ghimDich}><Text style={s.ghimChu}>{nhanCuoi}</Text></View>
+            {/* Điểm cuối sát mép phải (Cổng ra): đẩy nhãn vào trong cho khỏi bị cắt */}
+            <View style={[s.ghimDich, c.x > 0.85 && { right: HOP_CHAM.rong / 2 - (1 - c.x) * rong + 4 }]}><Text style={s.ghimChu}>{nhanCuoi}</Text></View>
             <ChamKhu nhan="Y" mauCham={mau.chu} laChon={false} laDich />
           </View>
         );
@@ -86,6 +87,7 @@ export function BanDoBai({ khu, duong, khuDichId, khuChonId, hienViTri = false, 
         const moTa = k ? `${c.ten}: còn ${k.conLai}/${k.sucChua} chỗ (${TEN_MUC[k.muc]})` : `${c.ten}: chưa có số liệu`;
         const laDich = !!k && k.id === khuDichId;
         const laChon = !!k && k.id === khuChonId;
+        const sat = c.ma === 'B1' || c.ma === 'B2'; // hai chấm sát nhau theo chiều dọc: vùng chạm hẹp lại để không đè lên nhau
         const mauCham = MAU_MUC[k ? k.muc : 'CHUA'];
         const viTri = { left: (c.x / 100) * rong - HOP_CHAM.rong / 2, top: (c.y / 100) * cao - HOP_CHAM.cao / 2 };
         const cham = <ChamKhu nhan={c.nhan} so={k?.conLai} mauCham={mauCham} laChon={laChon} laDich={laDich} />;
@@ -94,7 +96,7 @@ export function BanDoBai({ khu, duong, khuDichId, khuChonId, hienViTri = false, 
             {laDich && <View style={s.ghimDich} pointerEvents="none"><Text style={s.ghimChu}>Điểm đến</Text></View>}
             {onChamKhu && k ? (
               <Pressable accessibilityRole="button" accessibilityLabel={`${moTa}. Chạm để xem`} accessibilityState={{ selected: laChon }}
-                onPress={() => onChamKhu(k)} style={s.vungCham} hitSlop={6}>
+                onPress={() => onChamKhu(k)} style={[s.vungCham, sat && { minHeight: 24 }]} hitSlop={sat ? { left: 12, right: 12 } : 6}>
                 {cham}
               </Pressable>
             ) : (

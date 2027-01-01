@@ -3,7 +3,7 @@ using NhaXe.SharedKernel;
 namespace NhaXe.Modules.TimXe.Domain;
 
 // Thực thể và quy tắc của module TimXe (đề cương v10, mục "Chia khu, ghi nhận xe vào khu và tìm xe").
-// Phạm vi hiện tại: xe máy và ô tô, định vị MỨC KHU. Ô tô tới từng ô (PKLot, ô trống) chưa làm.
+// Xe máy: định vị MỨC KHU bằng camera đọc biển ở lối vào / ra khu. Ô tô: từng Ô bằng camera góc cao (xem GiuO.cs).
 
 public static class TrangThaiGiu
 {
@@ -128,6 +128,8 @@ public static class HuongDi
 public static class NguonGhi
 {
     public const string CameraKhu = "CAMERA_KHU";
+    /// <summary>Camera góc cao khu ô tô: ô giữ cho xe chuyển Có xe / Trống. Không đọc biển nên chỉ là suy luận, người dùng sửa được.</summary>
+    public const string CameraO = "CAMERA_O";
     public const string NguoiDung = "NGUOI_DUNG";
     public const string Admin = "ADMIN";
 }
@@ -152,7 +154,7 @@ public class ViTriXe
         new() { LuotGuiId = luotGuiId, CameraId = cameraId, KhuId = khuId, BienSoDocDuoc = bienSo, DoTinCay = doTinCay,
                 Nguon = NguonGhi.CameraKhu, Huong = huong, ThayLuc = luc };
 
-    /// <summary>Người dùng bấm "Đã đỗ xe" hoặc Admin gán / gỡ.</summary>
+    /// <summary>Không qua camera đọc biển: người dùng bấm "Đã đỗ xe", Admin gán / gỡ, hoặc camera ô đỗ thấy ô đổi trạng thái.</summary>
     public static ViTriXe ThuCong(int luotGuiId, int khuId, string nguon, string huong, DateTime luc) =>
         new() { LuotGuiId = luotGuiId, KhuId = khuId, Nguon = nguon, Huong = huong, ThayLuc = luc };
 }

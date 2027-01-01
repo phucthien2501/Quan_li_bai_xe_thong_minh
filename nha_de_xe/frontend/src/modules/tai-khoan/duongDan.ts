@@ -1,9 +1,9 @@
 import type { VaiTro } from '@/shared/models';
 
 /** Đường dẫn theo vai trò; bảo vệ chỉ có không gian chức năng riêng, không dùng khu quản trị. */
-export function duongMacDinh(vaiTro: VaiTro) {
-  if (vaiTro === 'ADMIN') return '/admin/cong';
-  if (vaiTro === 'BAO_VE') return '/bao-ve';
+export function duongMacDinh({ vaiTro, khuTrucId, congTruc }: { vaiTro: VaiTro; khuTrucId?: number | null; congTruc?: string | null }) {
+  if (vaiTro === 'ADMIN') return '/admin/bai-xe';
+  if (vaiTro === 'BAO_VE') return khuTrucId ? '/tram-khu' : congTruc ? '/tram-cong' : '/bao-ve'; // trực một chỗ: chỉ có màn hình của chỗ đó
   return '/tim-xe';
 }
 

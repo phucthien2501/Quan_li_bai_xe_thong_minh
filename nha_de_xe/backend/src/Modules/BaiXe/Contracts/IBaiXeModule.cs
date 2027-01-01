@@ -14,10 +14,14 @@ public interface IBaiXeModule
     Task<IReadOnlyList<OThongTin>> LayOCuaKhuAsync(int khuId, CancellationToken ct = default) =>
         Task.FromResult<IReadOnlyList<OThongTin>>(Array.Empty<OThongTin>());
 
+    /// <summary>Các ô của MỌI khu trong một lần đọc (đếm chỗ các khu ô tô theo ô).</summary>
+    Task<IReadOnlyList<OThongTin>> LayMoiOAsync(CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<OThongTin>>(Array.Empty<OThongTin>());
+
     /// <summary>Một ô. null: không có ô này.</summary>
     Task<OThongTin?> LayOAsync(int oId, CancellationToken ct = default) => Task.FromResult<OThongTin?>(null);
 
-    /// <summary>Người dùng xác nhận "Tôi đã đỗ ở ô X": ô thành CO_XE với nguồn USER (camera PKLot báo sau sẽ ghi đè).</summary>
+    /// <summary>Người dùng xác nhận "Tôi đã đỗ ở ô X": ô thành CO_XE với nguồn USER (camera báo sau sẽ ghi đè).</summary>
     Task NguoiDungBaoDaDoAsync(int oId, CancellationToken ct = default) => Task.CompletedTask;
 
     /// <summary>Mọi khu, kèm sức chứa và khoảng cách đường đi từ cổng vào (Dijkstra; null khi chưa nối lối đi).</summary>
@@ -36,7 +40,7 @@ public interface IBaiXeModule
     Task<DuongDiDto?> TimDuongRaAsync(int khuId, CancellationToken ct = default) => Task.FromResult<DuongDiDto?>(null);
 }
 
-/// <param name="MaSoDo">Mã chấm trên ảnh sơ đồ (R, S, HAM). null: khu không có chấm.</param>
+/// <param name="MaSoDo">Mã chấm trên ảnh sơ đồ (R, S, B1, B2). null: khu không có chấm.</param>
 /// <param name="DangDung">false: khu tạm tắt, không chọn khi chỉ dẫn và không hiện cho người dùng.</param>
 public record KhuThongTin(int Id, string Ten, int LoaiXeId, int SucChua, double? KhoangCachTuCong, string? MaSoDo = null, bool DangDung = true);
 public record CameraThongTin(int Id, int KhuId, string Ten, string VaiTro, bool DangBat);
@@ -44,7 +48,8 @@ public record DiemDuong(int NutId, string Ten, double X, double Y);
 public record DuongDiDto(int KhuId, double TongMet, IReadOnlyList<DiemDuong> Diem);
 /// <param name="Hang">Hàng trên sơ đồ từng ô; null: Admin chưa đặt vị trí.</param>
 /// <param name="TrangThai">TRONG hoặc CO_XE (ô chưa ai báo: TRONG).</param>
-public record OThongTin(int Id, int KhuId, string MaO, int? Hang, int? Cot, string TrangThai);
+/// <param name="CoCamera">Ô đã được vẽ khung trên ảnh camera góc cao: trạng thái do camera tự cập nhật.</param>
+public record OThongTin(int Id, int KhuId, string MaO, int? Hang, int? Cot, string TrangThai, bool CoCamera = false);
 
 /// <summary>Trạng thái một ô vừa đổi (Admin đặt tay, AI ô trống hoặc người dùng báo). Nguon: ADMIN, AI, USER.</summary>
 public record TrangThaiODaDoi(int OId, int KhuId, string TrangThai, string Nguon, DateTime Luc) : NhaXe.SharedKernel.ISuKien;

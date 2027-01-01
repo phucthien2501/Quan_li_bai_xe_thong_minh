@@ -4,6 +4,8 @@ import { useLocalSearchParams } from 'expo-router';
 import { ChoConBanThe } from '@/modules/goi-cho/components/ChoConBanThe';
 import { ThemXeForm } from '@/modules/goi-cho/components/ThemXeForm';
 import { XeThe } from '@/modules/goi-cho/components/XeThe';
+import { useRaVao } from '@/modules/cong-ra-vao/RaVaoContext';
+import { luotDangMo } from '@/modules/trang-chu/ghepXeTrongBai';
 import type { AnhDaChon } from '@/modules/goi-cho/utils/anhGiayDangKy';
 import { hetCho, timChoCon } from '@/modules/goi-cho/utils/choCon';
 import { thongDiepLoi } from '@/shared/api/loiApi';
@@ -23,6 +25,7 @@ export default function XeCuaToiScreen() {
   const { services } = useAuth();
   const ds = useTaiDuLieu(() => services.xe.layDanhSach(), [services]);
   const bangGia = useTaiDuLieu(() => services.goiCho.layBangGia(), [services]);
+  const lichSu = useRaVao().duLieu?.lichSu;
   const [moForm, setMoForm] = useState(false);
   const [thanhCong, setThanhCong] = useState<string | null>(null);
   const [loiAnh, setLoiAnh] = useState<string | null>(null);
@@ -85,7 +88,7 @@ export default function XeCuaToiScreen() {
       {ds.duLieu && cuaToi.length === 0 && <Text style={kieuChung.mo}>Bạn chưa đăng ký xe nào. Bấm "+ Thêm xe" để bắt đầu.</Text>}
       {cuaToi.map((x) => (
         <View key={x.xeId} onLayout={dich.ghiViTri(`xe-${x.xeId}`)}>
-          <XeThe xe={x} onDoi={ds.taiLai} toSang={dich.dangSang === `xe-${x.xeId}`} />
+          <XeThe xe={x} luot={luotDangMo(lichSu, x.xeId)} onDoi={ds.taiLai} toSang={dich.dangSang === `xe-${x.xeId}`} />
         </View>
       ))}
 
@@ -94,7 +97,7 @@ export default function XeCuaToiScreen() {
           <Text style={kieuChung.tieuDeMuc}>Xe được chia sẻ trong nhóm</Text>
           {chiaSe.map((x) => (
             <View key={x.xeId} onLayout={dich.ghiViTri(`xe-${x.xeId}`)}>
-              <XeThe xe={x} toSang={dich.dangSang === `xe-${x.xeId}`} />
+              <XeThe xe={x} luot={luotDangMo(lichSu, x.xeId)} toSang={dich.dangSang === `xe-${x.xeId}`} />
             </View>
           ))}
         </>

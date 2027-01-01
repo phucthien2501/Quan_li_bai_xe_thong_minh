@@ -70,6 +70,34 @@ public class XoaXeUseCase(IXeRepository xeRepo, TraCuuTrongBai trongBai, IClock 
     }
 }
 
+/// <summary>
+/// Xoá mềm mọi xe của một tài khoản và xoá ảnh giấy đăng ký (Admin xoá tài khoản). Còn xe trong bãi hoặc còn gói thì báo đủ biển số và KHÔNG xoá xe nào.
+/// </summary>
+public class XoaMoiXeCuaTaiKhoanUseCase(IXeRepository xeRepo, TraCuuTrongBai trongBai, ILuuTruTep luuTru, IClock clock)
+{
+    public async Task ThucHienAsync(int taiKhoanId, CancellationToken ct = default)
+    {
+        var ds = await xeRepo.LayCuaChuAsync(taiKhoanId, ct);
+        var dangGui = await trongBai.LayAsync(ds.Select(x => x.Id), ct);
+        var vuong = new List<string>();
+        foreach (var xe in ds)
+        {
+            if (dangGui.ContainsKey(xe.Id)) vuong.Add($"{xe.BienSo} đang trong bãi");
+            else if (await xeRepo.CoGoiConHanAsync(xe.Id, clock.BayGio, ct)) vuong.Add($"{xe.BienSo} còn gói chưa hết hạn");
+        }
+        if (vuong.Count > 0)
+            throw new LoiNghiepVu(LoaiLoi.XungDot, "TAI_KHOAN_CON_XE",
+                $"Chưa xoá được tài khoản: {string.Join("; ", vuong)}. Cho xe ra và gỡ xe (huỷ gói) ở Quản lý xe trước, hoặc dùng Khoá.");
+        foreach (var xe in ds) xe.XoaMem(taiKhoanId, false, false, clock.BayGio);
+        await xeRepo.LuuAsync(ct);
+        foreach (var anh in ds.Select(x => x.AnhGiayDangKy).Where(a => !string.IsNullOrEmpty(a)))
+        {
+            try { await luuTru.XoaAsync(anh!, ct); }
+            catch (Exception e) when (e is not OperationCanceledException) { /* xe đã xoá xong; tệp sót lại không ai truy cập được */ }
+        }
+    }
+}
+
 public record ThemXeLenh(int LoaiXeId, string BienSo, bool ChiaSeNhom);
 
 public class ThemXeUseCase

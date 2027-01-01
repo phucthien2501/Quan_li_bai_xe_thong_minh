@@ -38,7 +38,7 @@ export function TaiKhoanCuaToiPage() {
         <div className="tk-anh" aria-hidden="true">{chuDau(tt.hoTen)}</div>
         <div className="tk-ten">{tt.hoTen}</div>
         <div className="tk-phu">
-          <span>{hienThiSdt(tt.sdt)}</span>
+          <span>{tt.tenDangNhap ?? hienThiSdt(tt.sdt)}</span>
           <span className="nhan nhan-tin">{tenVaiTro}</span>
         </div>
       </div>
@@ -49,14 +49,16 @@ export function TaiKhoanCuaToiPage() {
     <section className="the tk-the">
       <div className="tk-the-dau">
         <div><h2>Thông tin cá nhân</h2></div>
-        {!dangSua && <button className="nut nut-phu nut-nho" onClick={() => { setThanhCong(''); setDangSua(true); }}>✎ Cập nhật</button>}
+        {!dangSua && !tt.tenDangNhap && <button className="nut nut-phu nut-nho" onClick={() => { setThanhCong(''); setDangSua(true); }}>✎ Cập nhật</button>}
       </div>
       {dangSua
         ? <FormSuaThongTin tt={tt} khiLuu={khiLuu} khiHuy={() => setDangSua(false)} />
         : <>
           <Dong icon="👤" nhan="Họ tên">{tt.hoTen}</Dong>
+          {tt.tenDangNhap ? <Dong icon="📱" nhan="Tên đăng nhập" goiY="Quên mật khẩu: Admin cấp mật khẩu tạm.">{tt.tenDangNhap}</Dong> : <>
           <Dong icon="📱" nhan="Số điện thoại" goiY={laAdmin ? 'Đổi ở Hệ thống → Tài khoản.' : tt.vaiTro === 'BAO_VE' ? 'Liên hệ Admin để cập nhật số điện thoại.' : 'Muốn đổi: liên hệ nhân viên bãi xe.'}>{hienThiSdt(tt.sdt)}</Dong>
           <Dong icon="✉️" nhan="Email" goiY="Dùng để lấy lại mật khẩu.">{tt.email ?? <span className="tk-trong">Chưa có</span>}</Dong>
+          </>}
           <Dong icon="📅" nhan="Ngày tham gia">{ngay(tt.taoLuc)}</Dong>
         </>}
     </section>

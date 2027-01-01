@@ -5,7 +5,8 @@ using TK = NhaXe.Modules.TaiKhoan.Domain.TaiKhoan;
 namespace NhaXe.Modules.TaiKhoan.Application;
 
 /// <summary>Thông tin của tài khoản đang đăng nhập, cho trang "Tài khoản".</summary>
-public record ThongTinCuaToiDto(int Id, string HoTen, string Sdt, string? Email, string VaiTro, DateTime TaoLuc);
+public record ThongTinCuaToiDto(int Id, string HoTen, string Sdt, string? Email, string VaiTro, DateTime TaoLuc,
+    string? TenDangNhap = null, int? KhuTrucId = null);
 
 /// <summary>MatKhauHienTai chỉ bắt buộc khi đổi email.</summary>
 public record CapNhatThongTinCuaToiLenh(string HoTen, string Email, string? MatKhauHienTai = null);
@@ -16,7 +17,7 @@ public class XemThongTinCuaToiUseCase(ITaiKhoanRepository repo)
     public async Task<ThongTinCuaToiDto> ThucHienAsync(int id, CancellationToken ct = default) =>
         TaoDto(await repo.TimTheoIdAsync(id, ct) ?? throw KhongCoTaiKhoan());
 
-    internal static ThongTinCuaToiDto TaoDto(TK tk) => new(tk.Id, tk.HoTen, tk.Sdt, tk.Email, tk.VaiTro, tk.TaoLuc);
+    internal static ThongTinCuaToiDto TaoDto(TK tk) => new(tk.Id, tk.HoTen, tk.Sdt ?? "", tk.Email, tk.VaiTro, tk.TaoLuc, tk.TenDangNhap, tk.KhuTrucId);
 
     internal static LoiNghiepVu KhongCoTaiKhoan() =>
         new(LoaiLoi.KhongTimThay, "KHONG_CO_TAI_KHOAN", "Không tìm thấy tài khoản.");
@@ -34,6 +35,7 @@ public class CapNhatThongTinCuaToiUseCase(ITaiKhoanRepository repo, IPasswordHas
         var ten = ThongTinDangKy.ChuanHoaHoTen(lenh.HoTen);
         var email = ThongTinDangKy.ChuanHoaEmail(lenh.Email);
         var tk = await repo.TimTheoIdAsync(id, ct) ?? throw XemThongTinCuaToiUseCase.KhongCoTaiKhoan();
+        tk.KiemTraSuaDuocThongTin();
         if (email != tk.Email)
         {
             if (string.IsNullOrEmpty(lenh.MatKhauHienTai) || !hasher.KiemTra(lenh.MatKhauHienTai, tk.MatKhauHash))

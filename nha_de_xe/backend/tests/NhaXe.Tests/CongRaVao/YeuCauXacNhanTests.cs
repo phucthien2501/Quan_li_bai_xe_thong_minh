@@ -66,19 +66,30 @@ public class YeuCauXacNhanTests
     }
 
     [Fact]
-    public void LuotGui_RaDuocKhiChoXacNhanHoacChoThanhToan_NghiMatThuRaLaiDuoc()
+    public void LuotGui_RaDuocKhiChoXacNhanHoacChoThanhToan()
     {
         var l = LuotGui.Mo(1, T0, 0.9m);
         Assert.Equal("LUOT_KHONG_CHO_RA", Assert.Throws<LoiNghiepVu>(() => l.Ra(T0.AddHours(1))).Ma);
         l.BatDauChoXacNhan(0.95m);
-        l.HuyChoRa(nghiMat: true);
-        Assert.Equal(TrangThaiLuot.NghiMat, l.TrangThai);
+        l.HuyChoRa(nghiMat: false);
         l.BatDauChoXacNhan(0.95m);
         l.ChoThanhToan();
         Assert.Equal(TrangThaiLuot.ChoThanhToan, l.TrangThai);
         l.Ra(T0.AddHours(1));
         Assert.Equal(TrangThaiLuot.DaRa, l.TrangThai);
         Assert.False(l.DangMo);
+    }
+
+    [Fact]
+    public void LuotGui_NghiMat_KhongXinRaLaiDuoc_ChiMoTay()
+    {
+        var l = LuotGui.Mo(1, T0, 0.9m);
+        l.BatDauChoXacNhan(0.95m);
+        l.HuyChoRa(nghiMat: true);
+        Assert.Equal(TrangThaiLuot.NghiMat, l.TrangThai);
+        Assert.Equal("LUOT_KHONG_CHO_RA", Assert.Throws<LoiNghiepVu>(() => l.BatDauChoXacNhan(0.95m)).Ma);
+        l.RaThuCong(T0.AddHours(1));
+        Assert.Equal(TrangThaiLuot.DaRa, l.TrangThai);
     }
 
     [Fact]

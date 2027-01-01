@@ -25,6 +25,17 @@ export function AdminBaoCaoPage() {
   const [khoang, setKhoang] = useState<Khoang>('hom-nay');
   const bc = useTaiDuLieu(() => services.baoCao.lay(tuNgay(khoang)), [khoang]);
   const d = bc.duLieu;
+  const [loiXuat, setLoiXuat] = useState<string | null>(null);
+
+  /** Các biển bảo vệ đã sửa vì AI đọc sai (ảnh + biển đúng), dùng để huấn luyện lại mô hình. */
+  async function xuatDuLieuAi() {
+    setLoiXuat(null);
+    try {
+      const url = URL.createObjectURL(await services.congRaVao.xuatDuLieuHuanLuyenBienSo());
+      const a = document.createElement('a'); a.href = url; a.download = 'du-lieu-huan-luyen-bien-so.zip'; a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) { setLoiXuat((e as Error).message); }
+  }
 
   return (
     <>
@@ -35,7 +46,9 @@ export function AdminBaoCaoPage() {
             <button key={k} role="tab" aria-selected={khoang === k} className={khoang === k ? 'chon' : ''} onClick={() => setKhoang(k)}>{TEN_KHOANG[k]}</button>
           ))}
         </div>
+        <button type="button" className="nut nut-phu nut-nho" title="Ảnh và biển số bảo vệ đã sửa khi AI đọc sai" onClick={() => void xuatDuLieuAi()}>Xuất dữ liệu AI</button>
       </div>
+      {loiXuat && <ThongBao loai="loi">{loiXuat}</ThongBao>}
       {bc.loi && <ThongBao loai="loi">{bc.loi}</ThongBao>}
       {bc.dangTai && !d && <DangTai />}
       {d && (
@@ -55,8 +68,8 @@ export function AdminBaoCaoPage() {
               <h3>Cổng ra vào</h3>
               <dl className="so-lieu">
                 <div><dt>Lượt bị từ chối</dt><dd>{d.cong.soTuChoi}</dd></div>
-                <div><dt>AI tự đọc, không cần Admin</dt><dd>{d.cong.soAiTuDoc}</dd></div>
-                <div><dt>Admin xử lý (gõ tay, chọn biển, mở tay)</dt><dd>{d.cong.soAdminXuLy}</dd></div>
+                <div><dt>AI tự đọc, không cần nhân viên</dt><dd>{d.cong.soAiTuDoc}</dd></div>
+                <div><dt>Nhân viên xử lý (gõ tay, chọn biển, mở tay)</dt><dd>{d.cong.soAdminXuLy}</dd></div>
                 <div><dt>"Không phải tôi" (nghi mất)</dt><dd>{d.cong.soNghiMat}</dd></div>
               </dl>
             </section>

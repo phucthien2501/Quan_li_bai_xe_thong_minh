@@ -3,10 +3,12 @@ using NhaXe.SharedKernel;
 
 namespace NhaXe.Modules.TaiKhoan.Application;
 
-/// <summary>MaDay: mã đẩy thông báo của máy đang đăng nhập (app điện thoại gửi; web để trống).</summary>
+/// <summary>Sdt: số điện thoại, hoặc tên đăng nhập của tài khoản bảo vệ theo khu ("KhuR").
+/// MaDay: mã đẩy thông báo của máy đang đăng nhập (app điện thoại gửi; web để trống).</summary>
 public record DangNhapLenh(string Sdt, string MatKhau, string? MaDay = null);
-/// <summary>PhaiDoiMatKhau: đăng nhập bằng mật khẩu tạm Admin cấp, giao diện phải mở ngay màn đổi mật khẩu.</summary>
-public record DangNhapKetQua(string Token, int Id, string HoTen, string VaiTro, bool PhaiDoiMatKhau = false);
+/// <summary>KhuTrucId: tài khoản bảo vệ trực một khu, giao diện chỉ mở màn hình của khu đó.
+/// PhaiDoiMatKhau: đăng nhập bằng mật khẩu tạm Admin cấp, giao diện phải mở ngay màn đổi mật khẩu.</summary>
+public record DangNhapKetQua(string Token, int Id, string HoTen, string VaiTro, bool PhaiDoiMatKhau = false, int? KhuTrucId = null, string? CongTruc = null);
 
 /// <summary>Use case Đăng nhập: chỉ điều phối nghiệp vụ, không biết dữ liệu nằm ở SQL Server hay token là JWT.</summary>
 public class DangNhapUseCase
@@ -28,9 +30,11 @@ public class DangNhapUseCase
     public async Task<DangNhapKetQua> ThucHienAsync(DangNhapLenh lenh, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(lenh.Sdt) || string.IsNullOrWhiteSpace(lenh.MatKhau))
-            throw new LoiNghiepVu(LoaiLoi.DuLieuKhongHopLe, "THIEU_THONG_TIN", "Nhập số điện thoại và mật khẩu.");
+            throw new LoiNghiepVu(LoaiLoi.DuLieuKhongHopLe, "THIEU_THONG_TIN", "Nhập số điện thoại (hoặc tên đăng nhập) và mật khẩu.");
 
-        var tk = await _repo.TimTheoSdtAsync(ThongTinDangKy.BoKyTuPhanCach(lenh.Sdt), ct); // "0912 345 678", "+84912345678" đều tìm ra
+        var tk = TenDangNhapBaoVe.LaTenDangNhap(lenh.Sdt)
+            ? await _repo.TimTheoTenDangNhapAsync(TenDangNhapBaoVe.ChuanHoa(lenh.Sdt), ct)
+            : await _repo.TimTheoSdtAsync(ThongTinDangKy.BoKyTuPhanCach(lenh.Sdt), ct); // "0912 345 678", "+84912345678" đều tìm ra
         var bayGio = _clock.BayGio;
         // Cùng một thông báo cho "sai số điện thoại" và "sai mật khẩu" để không lộ số nào đã đăng ký.
         var saiDangNhap = Domain.TaiKhoan.LoiDangNhap();
@@ -53,6 +57,6 @@ public class DangNhapUseCase
         tk.MoPhienMoi(phien, bayGio, lenh.MaDay);
         await _repo.LuuAsync(ct);
 
-        return new DangNhapKetQua(_token.TaoToken(tk, phien), tk.Id, tk.HoTen, tk.VaiTro, tk.PhaiDoiMatKhau);
+        return new DangNhapKetQua(_token.TaoToken(tk, phien), tk.Id, tk.HoTen, tk.VaiTro, tk.PhaiDoiMatKhau, tk.KhuTrucId, tk.CongTruc);
     }
 }

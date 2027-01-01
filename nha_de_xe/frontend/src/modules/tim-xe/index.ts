@@ -1,6 +1,6 @@
 // Module TimXe: chỉ dẫn khu, giữ suất 5 phút, camera khu (hướng vào / hướng ra), "Đã đỗ xe", tìm xe, sơ đồ chỗ trống.
 export { TimXePage } from './pages/TimXePage';
-export { AdminCameraKhuPage } from './pages/AdminCameraKhuPage';
+export { TramKhuPage } from './pages/TramKhuPage';
 export { SoDoChoTrongPage } from './pages/SoDoChoTrongPage';
 export { SoDoOKhuPage } from './pages/SoDoOKhuPage';
 export { MucChoKhu } from './components/MucChoKhu';

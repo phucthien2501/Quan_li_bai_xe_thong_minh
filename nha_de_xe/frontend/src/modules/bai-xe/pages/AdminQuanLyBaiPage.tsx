@@ -52,7 +52,7 @@ export function AdminQuanLyBaiPage() {
       <h2 data-dich="so-xe-khu">Số xe trong các khu</h2>
       <p className="mo">Tự cập nhật mỗi 5 giây.</p>
       {soXe.loi && <ThongBao loai="loi">{soXe.loi}</ThongBao>}
-      {/* Chỉ khu có chấm trên bản đồ: xe máy R, S, Hầm; ô tô A–Q. Khu không có trên ảnh (VD khu mẫu cũ) không hiện ở đây. */}
+      {/* Chỉ khu có chấm trên bản đồ: xe máy R, S, B1, B2; ô tô A–Q. Khu không có trên ảnh (VD khu mẫu cũ) không hiện ở đây. */}
       {soXe.duLieu && (
         <>
           <h3 className="qlb-nhom">Khu xe máy</h3>
@@ -213,7 +213,7 @@ function QuanLyKhu({ ch, lam, soXe }: { ch: CauHinhBai; lam: Lam; soXe: KhuCho[]
               </tr>
             ) : (
               <tr key={k.id}>
-                <td><strong>{k.ten}</strong>{k.maSoDo && <span className="nhan nhan-ma-so-do" title="Mã chấm trên ảnh sơ đồ">{k.maSoDo === 'HAM' ? 'Hầm' : k.maSoDo}</span>}</td>
+                <td><strong>{k.ten}</strong>{k.maSoDo && <span className="nhan nhan-ma-so-do" title="Mã chấm trên ảnh sơ đồ">{k.maSoDo}</span>}</td>
                 <td>{tenLoaiXe(ch.loaiXe.find((l) => l.id === k.loaiXeId)?.ten ?? k.loaiXeId)}</td>
                 <td>{k.sucChua > 0 ? k.sucChua : <span className="nhan" title="Khu chưa đặt sức chứa không được chỉ dẫn xe vào">Chưa đặt</span>}</td>
                 <td><strong>{dangCo(k.id)?.soXe ?? '—'}</strong></td><td>{dangCo(k.id)?.conLai ?? '—'}</td>

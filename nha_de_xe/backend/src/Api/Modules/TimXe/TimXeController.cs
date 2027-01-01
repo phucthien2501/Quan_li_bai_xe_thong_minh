@@ -40,27 +40,31 @@ public class SoDoOKhuController : ControllerBase
         uc.ThucHienAsync(khuId, User.IsInRole("ADMIN") ? null : User.TaiKhoanId(), ct);
 }
 
-/// <summary>Sơ đồ chỗ trống: Admin và người dùng cùng xem số xe / chỗ còn của từng khu.</summary>
+/// <summary>Sơ đồ chỗ trống: Admin, bảo vệ (trang camera khu) và người dùng cùng xem số xe / chỗ còn của từng khu.</summary>
 [ApiController]
-[Authorize(Roles = "ADMIN,USER")]
+[Authorize(Roles = "ADMIN,USER,BAO_VE")]
 [Route("api/so-xe-khu")]
 [Tags("8. TimXe · Sơ đồ chỗ trống")]
 public class SoXeKhuController : ControllerBase
 {
     /// <summary>Mọi khu: sức chứa, số xe đang trong khu (camera hướng vào +1, hướng ra −1), số suất giữ, chỗ còn, mức chỗ.</summary>
-    [HttpGet]
-    public Task<SoXeKhuDto> Lay([FromServices] LaySoXeKhuUseCase uc, CancellationToken ct) => uc.ThucHienAsync(ct);
+    [HttpGet, ChoBaoVeKhu(PhamViKhuTruc.TuLoc)]
+    public async Task<SoXeKhuDto> Lay([FromServices] LaySoXeKhuUseCase uc, CancellationToken ct)
+    {
+        var kq = await uc.ThucHienAsync(ct);
+        return User.KhuTrucId() is int khu ? kq with { Khu = kq.Khu.Where(k => k.Id == khu).ToList() } : kq;
+    }
 }
 
-/// <summary>Admin: chỉ dẫn khu cho màn hình cổng, camera khu (hướng vào / hướng ra), gán / gỡ khu.</summary>
+/// <summary>Bảo vệ / Admin: chỉ dẫn khu cho màn hình cổng, camera khu (hướng vào / hướng ra). Gán / gỡ khu bằng tay: chỉ Admin.</summary>
 [ApiController]
-[Authorize(Roles = "ADMIN")]
+[Authorize(Roles = "ADMIN,BAO_VE")]
 [Route("api/admin/tim-xe")]
-[Tags("8. TimXe · Admin: camera khu")]
+[Tags("8. TimXe · Bảo vệ / Admin: camera khu")]
 public class AdminTimXeController : ControllerBase
 {
     /// <summary>Màn hình cổng hỏi sau khi cho xe vào: "Mời vào khu X" (null: ô tô, hoặc mọi khu đã đầy).</summary>
-    [HttpGet("chi-dan/{luotGuiId:int}")]
+    [HttpGet("chi-dan/{luotGuiId:int}"), ChoBaoVeCong("VAO")]
     public async Task<IActionResult> ChiDan(int luotGuiId, [FromServices] LayChiDanUseCase uc, CancellationToken ct) =>
         await uc.ThucHienAsync(luotGuiId, ct) is { } d ? Ok(d) : NoContent();
 
@@ -68,7 +72,7 @@ public class AdminTimXeController : ControllerBase
     /// Camera khu gửi ảnh (AI đọc biển). Camera hướng vào ghi xe vào khu, camera hướng ra ghi xe ra khỏi khu.
     /// tuDong = true: màn hình tự quét mỗi giây; khung không có biển trả KHONG_THAY_BIEN, biển lạ không báo Admin.
     /// </summary>
-    [HttpPost("camera/{cameraId:int}/anh"), Consumes("multipart/form-data"), RequestSizeLimit(6 * 1024 * 1024)]
+    [HttpPost("camera/{cameraId:int}/anh"), ChoBaoVeKhu(PhamViKhuTruc.TheoCameraId), Consumes("multipart/form-data"), RequestSizeLimit(6 * 1024 * 1024)]
     public async Task<KetQuaCameraKhuDto> CameraAnh(int cameraId, IFormFile? anh, [FromForm] string? bienSo, [FromForm] bool tuDong,
                                                     [FromServices] XuLyCameraKhuUseCase uc, CancellationToken ct)
     {
@@ -85,12 +89,12 @@ public class AdminTimXeController : ControllerBase
     public record BienSoLenh(string? BienSo);
 
     /// <summary>Gõ tay biển số tại camera khu (AI không đọc được, hoặc demo không có camera thật).</summary>
-    [HttpPost("camera/{cameraId:int}")]
+    [HttpPost("camera/{cameraId:int}"), ChoBaoVeKhu(PhamViKhuTruc.TheoCameraId)]
     public Task<KetQuaCameraKhuDto> CameraBienSo(int cameraId, [FromBody] BienSoLenh lenh, [FromServices] XuLyCameraKhuUseCase uc, CancellationToken ct) =>
         uc.ThucHienAsync(cameraId, lenh.BienSo, null, null, ct);
 
     /// <summary>Gán xe vào khu (khuId) hoặc gỡ khỏi khu (khuId = null), từng xe một.</summary>
-    [HttpPut("gan-khu")]
+    [HttpPut("gan-khu"), Authorize(Roles = "ADMIN")]
     public async Task<IActionResult> GanKhu([FromBody] GanKhuLenh lenh, [FromServices] AdminGanKhuUseCase uc, CancellationToken ct)
     {
         await uc.ThucHienAsync(lenh, ct);

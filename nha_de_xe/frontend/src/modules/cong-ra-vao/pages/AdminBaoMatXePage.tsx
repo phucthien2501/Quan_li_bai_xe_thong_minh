@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useApp } from '@/app/AppContext';
 import { DangTai, ThongBao } from '@/shared/ui/ui';
 import { useTaiDuLieu } from '@/shared/ui/useTaiDuLieu';
 import { dinhDangNgay, hienThiBienSo } from '@/shared/utils/format';
+import { soId, useKhiMoTuThongBao, useThamSoMotLan } from '@/shared/ui/useDichDen';
+import { LuotCanXuLy } from './CameraCongPage';
 import type { BaoMatXe, TrangThaiBaoMat } from '../models';
 
 const TAB: { ma: TrangThaiBaoMat; ten: string }[] = [
@@ -13,7 +14,7 @@ const TAB: { ma: TrangThaiBaoMat; ten: string }[] = [
 
 /**
  * Admin: các lần khách báo mất xe / báo sai lượt gửi (từ trang Ra vào).
- * Xem lượt gửi và ảnh đối chứng ở Cổng ra, liên hệ khách, rồi đánh dấu đã xử lý kèm ghi chú. Tự tải lại mỗi 15 giây.
+ * Xem lượt gửi và ảnh đối chứng ngay trên trang, liên hệ khách, rồi đánh dấu đã xử lý kèm ghi chú. Tự tải lại mỗi 15 giây.
  */
 export function AdminBaoMatXePage() {
   const { services } = useApp();
@@ -21,6 +22,10 @@ export function AdminBaoMatXePage() {
   const ds = useTaiDuLieu(() => services.congRaVao.layBaoMatXe(tab), [tab], 15_000);
   const [moXuLy, setMoXuLy] = useState<number | null>(null); // báo cáo đang mở ô ghi chú
   const [ghiChu, setGhiChu] = useState('');
+  // Mở từ thông báo Admin (quá 60 giây không ai xác nhận, người dùng báo "Không phải tôi"): ?luot=123
+  const [luotMo, setLuotMo] = useState<number | null>(null);
+  const [thamSo] = useThamSoMotLan('luot');
+  useKhiMoTuThongBao(thamSo, true, (t) => setLuotMo(soId(t.luot)));
   const [ban, setBan] = useState(false);
   const [loi, setLoi] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
@@ -39,7 +44,8 @@ export function AdminBaoMatXePage() {
   return (
     <>
       <h1>Báo mất xe</h1>
-      <p className="mo">"Xem lượt" để đối chiếu ảnh ở cổng ra, liên hệ khách rồi đánh dấu đã xử lý.</p>
+      <p className="mo">"Xem lượt" để đối chiếu ảnh lúc vào, liên hệ khách rồi đánh dấu đã xử lý.</p>
+      {luotMo !== null && <LuotCanXuLy luotGuiId={luotMo} dong={() => setLuotMo(null)} />}
       <div className="tab" role="tablist">
         {TAB.map((t) => (
           <button key={t.ma} role="tab" aria-selected={tab === t.ma} className={tab === t.ma ? 'chon' : ''}
@@ -83,7 +89,7 @@ export function AdminBaoMatXePage() {
                         </div>
                       ) : (
                         <div className="hang-nut">
-                          <Link className="nut nut-phu nut-nho" to={`/admin/cong/ra?luot=${b.luotGuiId}`}>Xem lượt</Link>
+                          <button type="button" className="nut nut-phu nut-nho" onClick={() => setLuotMo(b.luotGuiId)}>Xem lượt</button>
                           {b.trangThai === 'CHO_XU_LY' && (
                             <button className="nut nut-nho" onClick={() => { setMoXuLy(b.id); setGhiChu(''); }}>Đã xử lý</button>
                           )}

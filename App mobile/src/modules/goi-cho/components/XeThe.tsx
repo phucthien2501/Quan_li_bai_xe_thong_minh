@@ -7,7 +7,10 @@ import { useAuth } from '@/shared/auth/AuthContext';
 import { kieuChung } from '@/shared/ui/ManHinh';
 import { Nhan, Nut, The, ThongBao } from '@/shared/ui/ui';
 import { dinhDangNgay, dinhDangTien, hienThiBienSo, tenLoaiXe } from '@/shared/utils/format';
+import { BAT_NHOM_GIA_DINH } from '@/shared/tinhNang';
 import { bo, chu, khoang, mau } from '@/shared/theme';
+import { TEN_TRANG_THAI_LUOT, type LuotGui } from '@/modules/cong-ra-vao/models';
+import { NghiMat } from '@/modules/cong-ra-vao/components/NghiMat';
 import type { XeDuocDung } from '../models';
 import { loaiNhanDuyet, tenTrangThaiDuyet } from '../tenTrangThai';
 import { kiemTraAnh, type AnhDaChon } from '../utils/anhGiayDangKy';
@@ -15,7 +18,8 @@ import { AnhGiayDangKy } from './AnhGiayDangKy';
 import { ChonAnh } from './ChonAnh';
 
 /** Thẻ một xe: trạng thái duyệt, gói, hạn, trong bãi, nợ phí, lý do từ chối / gỡ / huỷ gói; nút trả phí, mua / gia hạn gói. */
-export function XeThe({ xe, onDoi, toSang = false }: { xe: XeDuocDung; onDoi?: () => Promise<void> | void; toSang?: boolean }) {
+export function XeThe({ xe, luot, onDoi, toSang = false }: { xe: XeDuocDung; luot?: LuotGui; onDoi?: () => Promise<void> | void; toSang?: boolean }) {
+  const trangThaiLuot = luot?.trangThai;
   const daDuyet = xe.trangThaiDuyet === 'DA_DUYET';
   const canAnh = xe.laChuXe && (xe.trangThaiDuyet === 'TU_CHOI' || (xe.trangThaiDuyet === 'CHO_DUYET' && !xe.coAnhGiayDangKy));
   const [xemAnh, setXemAnh] = useState(false);
@@ -55,8 +59,11 @@ export function XeThe({ xe, onDoi, toSang = false }: { xe: XeDuocDung; onDoi?: (
       <View style={s.bang}>
         <Dong nhan="Gói hiện tại" giaTri={xe.goiHienTai ?? (xe.conHan ? 'Gói chưa bắt đầu' : 'Chưa có')} />
         <Dong nhan="Hết hạn" giaTri={`${dinhDangNgay(xe.hetHanLuc)}${xe.hetHanLuc && !xe.conHan ? ' (đã hết)' : ''}`} loi={!!xe.hetHanLuc && !xe.conHan} />
-        <Dong nhan="Trong bãi" giaTri={xe.dangTrongBai ? 'Đang gửi' : 'Không'} />
+        <Dong nhan="Trong bãi" loi={trangThaiLuot === 'NGHI_MAT'}
+          giaTri={trangThaiLuot ? TEN_TRANG_THAI_LUOT[trangThaiLuot] : xe.dangTrongBai ? 'Đang gửi' : 'Không'} />
       </View>
+
+      {luot?.trangThai === 'NGHI_MAT' && <NghiMat l={luot} />}
 
       {xe.soNgayNo > 0 && <ThongBao loai="loi">{`Quá hạn ${xe.soNgayNo} ngày, còn nợ ${dinhDangTien(xe.soTienNo)}`}</ThongBao>}
       {xe.trangThaiDuyet === 'CHO_DUYET' && xe.coAnhGiayDangKy && <Text style={s.mo}>Admin duyệt xong mới mua gói được.</Text>}
@@ -77,11 +84,11 @@ export function XeThe({ xe, onDoi, toSang = false }: { xe: XeDuocDung; onDoi?: (
 
       {xe.laChuXe && xe.trangThaiDuyet !== 'BI_GO' && (
         <View style={s.quanLyXe}>
-          <View style={kieuChung.dong}>
+          {BAT_NHOM_GIA_DINH && <View style={kieuChung.dong}>
             <Text style={kieuChung.giaTri}>Chia sẻ cho nhóm</Text>
             <Switch value={xe.chiaSeNhom} disabled={dangLuuXe || (xe.dangTrongBai && xe.chiaSeNhom)} onValueChange={(v) => void doiChiaSe(v)} />
-          </View>
-          {xe.chiaSeNhom && xe.dangTrongBai && <Text style={s.mo}>Không thể tắt chia sẻ khi xe còn trong bãi.</Text>}
+          </View>}
+          {BAT_NHOM_GIA_DINH && xe.chiaSeNhom && xe.dangTrongBai && <Text style={s.mo}>Không thể tắt chia sẻ khi xe còn trong bãi.</Text>}
           <Nut kieu="loi" nhan="Xoá xe" dangGui={dangLuuXe} tat={dangLuuXe || xe.dangTrongBai || xe.conHan} onPress={xacNhanXoa} />
           {xe.dangTrongBai && <Text style={s.mo}>Lấy xe ra khỏi bãi trước khi xoá.</Text>}
           {xe.conHan && <Text style={s.mo}>Huỷ gói còn hiệu lực trước khi xoá xe.</Text>}

@@ -1,3 +1,4 @@
+import { BAT_NHOM_GIA_DINH } from '@/shared/tinhNang';
 import { useState, type FormEvent } from 'react';
 import type { ChoConBan } from '../models';
 import { canhBaoChoKhach, hetCho, timChoCon } from '../utils/choCon';
@@ -47,7 +48,7 @@ export function ThemXeForm({ onGui, onHuy, choConBan }: {
       <label>Ảnh giấy đăng ký xe (cà vẹt)
         <ChonAnh tep={anh} onChon={setAnh} />
       </label>
-      <label className="check"><input type="checkbox" checked={chiaSe} onChange={(e) => setChiaSe(e.target.checked)} /> Chia sẻ xe cho nhóm gia đình</label>
+      {BAT_NHOM_GIA_DINH && <label className="check"><input type="checkbox" checked={chiaSe} onChange={(e) => setChiaSe(e.target.checked)} /> Chia sẻ xe cho nhóm gia đình</label>}
       {loi && <div className="thong-bao thong-bao-loi">{loi}</div>}
       <div className="hang-nut">
         <button className="nut" disabled={dangGui}>{dangGui ? 'Đang gửi…' : 'Gửi đăng ký'}</button>

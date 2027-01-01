@@ -33,6 +33,7 @@ builder.Services.AddTaiKhoanModule(connStr, jwt, new SmtpOptions(
 builder.Services.AddAiBienSoModule(cfg["AiBienSo:ThuMucMoHinh"] ?? Path.Combine(AppContext.BaseDirectory, "models"));
 // Thư mục lưu ảnh giấy đăng ký: trong Docker là volume "uploads" dùng chung cho mọi container API
 var thuMucTep = cfg["LuuTru:ThuMuc"] ?? Path.Combine(AppContext.BaseDirectory, "uploads");
+builder.Services.AddSingleton(new NhaXe.Api.Common.KhoKhungHinh(thuMucTep)); // khung hình mới nhất cho màn hình giám sát tổng
 // Sự kiện giữa các module (CongRaVao phát XeDaVao / XeDaRa, GoiCho nghe), chạy trong cùng tiến trình
 builder.Services.AddScoped<IPhatSuKien, PhatSuKienTrongTienTrinh>();
 // GoiCho: xe, gói; nghe sự kiện cổng để giữ bản sao xe_trong_bai; quét nhắc gia hạn 72h mỗi phút
@@ -40,7 +41,8 @@ builder.Services.AddGoiChoModule(connStr, thuMucTep, TimeSpan.FromMinutes(1));
 // Thanh toán qua cổng giả lập (QR + callback ký HMAC, giao thức như PaymentGateway của Cinema). Khoá: .env THANH_TOAN_KHOA
 // (trống thì tự sinh mỗi lần chạy). Cổng giả nằm cùng API nên tự gọi chính mình qua http://localhost:8080.
 builder.Services.AddThanhToanQuaCong(cfg["ThanhToan:Khoa"], cfg["ThanhToan:DiaChiNoiBo"] ?? "http://localhost:8080");
-builder.Services.AddNhomGiaDinhModule(connStr); // quản lý nhóm; GoiCho hỏi thành viên qua Contracts
+builder.Services.AddScoped<NhaXe.Api.Modules.NhomGiaDinh.ChanKhiTatNhom>();
+builder.Services.AddNhomGiaDinhModule(connStr, bat: builder.Configuration.GetValue("TinhNang:NhomGiaDinh", false)); // quản lý nhóm; GoiCho hỏi thành viên qua Contracts
 // CongRaVao: xe vào / ra, xác nhận kép 60 giây; quét yêu cầu quá hạn mỗi 5 giây
 builder.Services.AddCongRaVaoModule(connStr, TimeSpan.FromSeconds(5), thuMucTep);
 // Đẩy điện thoại khi app đóng (Expo Push). Mặc định TẮT: bật bằng ThongBaoDay__Bat=true (.env: THONG_BAO_DAY_BAT=true)
@@ -120,7 +122,8 @@ builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>
     foreach (var mang in new[] { "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16" })
         o.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(mang));
 });
-builder.Services.AddControllers()
+// Bảo vệ trực một khu chỉ gọi được API của khu mình (mặc định chặn, xem ChanNgoaiKhuTruc)
+builder.Services.AddControllers(o => o.Filters.Add<NhaXe.Api.Common.ChanNgoaiKhuTruc>())
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new NhaXe.Api.Common.GioDiaPhuongJson()))
     .ConfigureApiBehaviorOptions(o =>
     o.InvalidModelStateResponseFactory = _ => new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(

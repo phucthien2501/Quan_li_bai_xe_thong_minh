@@ -17,9 +17,17 @@ export interface ICongRaVaoService {
   layAnhDoiChung(luotGuiId: number, loai: 'vao' | 'ra'): Promise<Blob>;
   /** Mở barrier thủ công (UC-A10): hết 60 giây, nghi mất đã kiểm tra, app / AI lỗi. Bắt buộc lý do. */
   moTay(luotGuiId: number, lyDo: string): Promise<KetQuaCong>;
+  /** "Đã giữ xe, đưa về bãi" cho xe nghi mất: báo chủ xe, xe vẫn nghi mất, barie không mở. */
+  giuXeNghiMat(luotGuiId: number): Promise<void>;
   // Khách
   layRaVaoCuaToi(): Promise<RaVaoCuaToi>;
   nguoiDungXeTraLoi(yeuCauId: number, dongY: boolean): Promise<void>;
+  /** "Tôi bấm nhầm": rút lại "Không phải tôi" trong 60 giây. Cổng không tự mở. */
+  rutLaiKhongPhaiToi(yeuCauId: number): Promise<void>;
+  /** "Xe đã an toàn, bỏ nghi mất": chỉ chủ xe, sau khi bảo vệ đã giữ xe. Cổng không mở. */
+  boNghiMat(luotGuiId: number): Promise<void>;
+  /** Ảnh camera cổng ra vừa chụp (chỉ chủ xe xem được). */
+  layAnhCongRa(luotGuiId: number): Promise<Blob>;
   baoMatXe(luotGuiId: number): Promise<void>;
   luuMauHuanLuyenBienSo(anh: File, bienSoAiDoc: string, doTinCay: number, bienSoDung: string, cong: 'VAO' | 'RA', luotGuiId: number | null): Promise<void>;
   xuatDuLieuHuanLuyenBienSo(): Promise<Blob>;
@@ -43,8 +51,12 @@ export class ApiCongRaVaoService implements ICongRaVaoService {
   layLuot(id: number) { return this.http.get<LuotCong>(`/api/admin/cong/luot/${id}`); }
   layAnhDoiChung(id: number, loai: 'vao' | 'ra') { return this.http.getBlob(`/api/admin/cong/luot/${id}/anh/${loai}`); }
   moTay(luotGuiId: number, lyDo: string) { return this.http.post<KetQuaCong>('/api/admin/cong/mo-tay', { luotGuiId, lyDo }); }
+  giuXeNghiMat(id: number) { return this.http.put<void>(`/api/admin/cong/luot/${id}/giu-xe`); }
   layRaVaoCuaToi() { return this.http.get<RaVaoCuaToi>('/api/ra-vao'); }
   nguoiDungXeTraLoi(id: number, dongY: boolean) { return this.http.put<void>(`/api/ra-vao/yeu-cau/${id}`, { dongY }); }
+  rutLaiKhongPhaiToi(id: number) { return this.http.put<void>(`/api/ra-vao/yeu-cau/${id}/rut-lai`); }
+  boNghiMat(luotGuiId: number) { return this.http.put<void>(`/api/ra-vao/luot/${luotGuiId}/bo-nghi-mat`); }
+  layAnhCongRa(luotGuiId: number) { return this.http.getBlob(`/api/ra-vao/luot/${luotGuiId}/anh-ra`); }
   baoMatXe(id: number) { return this.http.post<void>(`/api/ra-vao/luot/${id}/bao-mat`, { lyDo: null }); }
   luuMauHuanLuyenBienSo(anh: File, bienSoAiDoc: string, doTinCay: number, bienSoDung: string, cong: 'VAO' | 'RA', luotGuiId: number | null) {
     const f = new FormData(); f.append('anh', anh); f.append('bienSoAiDoc', bienSoAiDoc); f.append('doTinCay', String(doTinCay));

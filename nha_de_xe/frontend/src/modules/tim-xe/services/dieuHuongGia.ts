@@ -1,5 +1,5 @@
 import type { DieuHuongCuaToi, DiemBanDo, DuongDiBanDo, DuongRaBanDo, DuongRaCuaToi, KhuCho, PhienDieuHuong, XeRaKhu } from '../models';
-// Dữ liệu giả chỉ vẽ sẵn đường cho 3 khu xe máy: khu ô tô không có ở đây (maXeMayCua trả null).
+// Dữ liệu giả chỉ vẽ sẵn đường cho 4 khu xe máy: khu ô tô không có ở đây (maXeMayCua trả null).
 import { KICH_THUOC_ANH, maXeMayCua as maSoDoCua, type MaXeMay as MaSoDo } from '../soDoBai';
 import type { IDieuHuongService } from './dieuHuongService';
 
@@ -19,7 +19,8 @@ const M: Record<string, DiemBanDo> = {
   TRUC_GIUA: { x: 0.40, y: 0.47, ten: 'Qua Nhà H1' },
   RE_HAM: { x: 0.668, y: 0.47, ten: 'Rẽ giữa Hội trường G3 và lối hầm' },
   LOI_HAM: { x: 0.669, y: 0.53, ten: 'Lối xuống hầm' },
-  KHU_HAM: { x: 0.669, y: 0.62, ten: 'Hầm B1/B2' },
+  KHU_B1: { x: 0.669, y: 0.54, ten: 'Khu B1' },
+  KHU_B2: { x: 0.669, y: 0.69, ten: 'Khu B2' },
   TRUC_DONG: { x: 0.697, y: 0.47, ten: null },
   DOC_S: { x: 0.697, y: 0.31, ten: 'Đường giữa H1 và H3' },
   DAU_S: { x: 0.735, y: 0.275, ten: 'Đầu khu S' },
@@ -34,12 +35,14 @@ const RA_CUOI = ['TRUC_DONG', 'GOC_O', 'DOC_TN', 'GOC_RA', 'LEN_RA', 'CONG_Y'];
 const TUYEN_RA: Record<MaSoDo, string[]> = {
   R: ['KHU_R', 'DAU_R', 'DUONG_R', 'GOC_TREN', 'GOC_TRUC', 'TRUC_GIUA', 'RE_HAM', ...RA_CUOI],
   S: ['KHU_S', 'DAU_S', 'DOC_S', ...RA_CUOI],
-  HAM: ['KHU_HAM', 'LOI_HAM', 'RE_HAM', ...RA_CUOI],
+  B1: ['KHU_B1', 'LOI_HAM', 'RE_HAM', ...RA_CUOI],
+  B2: ['KHU_B2', 'LOI_HAM', 'RE_HAM', ...RA_CUOI],
 };
 const TUYEN: Record<MaSoDo, string[]> = {
   R: ['CONG_X', 'NGA_BA_X1', 'GOC_TRUC', 'GOC_TREN', 'DUONG_R', 'DAU_R', 'KHU_R'],
   S: ['CONG_X', 'NGA_BA_X1', 'GOC_TRUC', 'TRUC_GIUA', 'RE_HAM', 'TRUC_DONG', 'DOC_S', 'DAU_S', 'KHU_S'],
-  HAM: ['CONG_X', 'NGA_BA_X1', 'GOC_TRUC', 'TRUC_GIUA', 'RE_HAM', 'LOI_HAM', 'KHU_HAM'],
+  B1: ['CONG_X', 'NGA_BA_X1', 'GOC_TRUC', 'TRUC_GIUA', 'RE_HAM', 'LOI_HAM', 'KHU_B1'],
+  B2: ['CONG_X', 'NGA_BA_X1', 'GOC_TRUC', 'TRUC_GIUA', 'RE_HAM', 'LOI_HAM', 'KHU_B2'],
 };
 /** Ảnh "không theo tỉ lệ": tạm coi 1 px ảnh ≈ 0,6 m để ra con số dễ hình dung. */
 const MET_MOI_PX = 0.6;

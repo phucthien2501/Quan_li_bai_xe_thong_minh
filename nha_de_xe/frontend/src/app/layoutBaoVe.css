@@ -1,0 +1,9 @@
+/* Khung của tài khoản bảo vệ (LayoutBaoVe). Cùng tông tối với màn hình giám sát (.bv-*). */
+.lbv { min-height: 100vh; }
+.lbv-thanh { display: flex; align-items: center; justify-content: space-between; gap: 10px 18px; flex-wrap: wrap; padding: 8px 18px; background: #0b1218; }
+.lbv-thanh nav, .lbv-phai { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.lbv-thanh a, .lbv-thanh button { padding: 8px 14px; border: 0; border-radius: 8px; background: transparent; color: #c7d4dc; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.lbv-thanh a:hover, .lbv-thanh button:hover { background: #1a2a35; }
+.lbv-thanh a:focus-visible, .lbv-thanh button:focus-visible { outline: 2px solid #e28a70; outline-offset: 1px; }
+.lbv-thanh a.active { background: #e28a70; color: #15222c; }
+.lbv-noi-dung { max-width: 1280px; margin: 0 auto; padding: 22px 18px 48px; }

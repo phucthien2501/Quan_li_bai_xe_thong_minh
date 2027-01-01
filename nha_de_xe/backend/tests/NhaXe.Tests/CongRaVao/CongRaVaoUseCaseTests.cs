@@ -80,6 +80,17 @@ public class CongRaVaoUseCaseTests
         await using var anhRa = await new LayAnhDoiChungUseCase(_repo, kho).ThucHienAsync(luot.Id, "ra");
         Assert.Equal(3, anhRa!.Length);
         Assert.Null(await new LayAnhDoiChungUseCase(_repo, kho).ThucHienAsync(luot.Id, "khac"));
+
+        // Chủ xe xem được ảnh để quyết định; người không được dùng xe thì như không có ảnh
+        var anhChuXe = new LayAnhCongRaChoChuXeUseCase(_repo, _goiCho, kho);
+        await using (var a = await anhChuXe.ThucHienAsync(2, luot.Id)) Assert.Equal(3, a!.Length);
+        Assert.Null(await anhChuXe.ThucHienAsync(4, luot.Id));
+
+        // Hết giờ, lần sau bảo vệ gõ tay: không được hiện ảnh của lần trước
+        _clock.BayGio = _clock.BayGio.AddSeconds(61);
+        await new HetHanXacNhanUseCase(_repo, KetThuc(), _clock).ThucHienAsync();
+        await RaVaTaoYeuCau();
+        Assert.Null(await anhChuXe.ThucHienAsync(2, luot.Id));
     }
 
     [Fact]
@@ -443,6 +454,92 @@ public class CongRaVaoUseCaseTests
     }
 
     [Fact]
+    public async Task NghiMat_QuetLai_GiuXe_KhongXinXacNhanMoi_KhongBaoThem()
+    {
+        var luot = _repo.CoLuot(1, _clock.BayGio.AddHours(-2));
+        await NguoiDung().ThucHienAsync(2, await RaVaTaoYeuCau(), false);
+        var soTin = _tb.DaGui.Count;
+
+        _clock.BayGio = _clock.BayGio.AddMinutes(5);
+        var kq = await Ra().ThucHienAsync(new AnhCong("30A12345"));
+
+        Assert.True(kq.NghiMat); Assert.False(kq.ChoQua); Assert.False(kq.DangChoXacNhan);
+        Assert.Equal(luot.Id, kq.LuotGuiId);
+        Assert.Equal(TrangThaiLuot.NghiMat, luot.TrangThai);
+        Assert.Single(_repo.YeuCau);
+        Assert.Equal(soTin, _tb.DaGui.Count);
+    }
+
+    private RutLaiKhongPhaiToiUseCase RutLai() => new(_repo, _goiCho, _tb, _clock);
+
+    [Fact]
+    public async Task BamNham_GoNghiMat_KhongMoCong_ChiHoiLaiKhiThayXe()
+    {
+        var luot = _repo.CoLuot(1, _clock.BayGio.AddHours(-2));
+        var yc = await RaVaTaoYeuCau();
+        await NguoiDung().ThucHienAsync(2, yc, false);
+        _clock.BayGio = _clock.BayGio.AddSeconds(20);
+        await RutLai().ThucHienAsync(2, yc);
+
+        Assert.Equal(TrangThaiLuot.DangGui, luot.TrangThai);
+        Assert.Single(_repo.YeuCau); // chưa có yêu cầu mới: xe có thể đã lùi khỏi cổng
+        Assert.DoesNotContain(_phat.DaPhat, e => e is XeDaRa);
+        Assert.Contains(_tb.DaGui, t => t.TaiKhoanId is null && t.NoiDung.Contains("bấm nhầm"));
+
+        var yc2 = await RaVaTaoYeuCau(); // camera / bảo vệ thấy lại xe
+        await NguoiDung().ThucHienAsync(2, yc2, false);
+        Assert.Equal("DA_RUT_LAI", (await Assert.ThrowsAsync<LoiNghiepVu>(() => RutLai().ThucHienAsync(2, yc2))).Ma);
+        Assert.Equal(TrangThaiLuot.NghiMat, luot.TrangThai);
+    }
+
+    [Fact]
+    public async Task BamNham_ChiDungNguoiBam_Trong60Giay_BaoVeMoTayRoiThiThoi()
+    {
+        var luot = _repo.CoLuot(1, _clock.BayGio.AddHours(-2));
+        var yc = await RaVaTaoYeuCau();
+        await NguoiDung().ThucHienAsync(2, yc, false);
+        Assert.Equal("KHONG_TIM_THAY_YEU_CAU", (await Assert.ThrowsAsync<LoiNghiepVu>(() => RutLai().ThucHienAsync(3, yc))).Ma);
+
+        _clock.BayGio = _clock.BayGio.AddSeconds(61);
+        Assert.Equal("KHONG_RUT_LAI_DUOC", (await Assert.ThrowsAsync<LoiNghiepVu>(() => RutLai().ThucHienAsync(2, yc))).Ma);
+
+        _clock.BayGio = _clock.BayGio.AddSeconds(-50);
+        await MoTay().ThucHienAsync(1, luot.Id, "Đã kiểm tra giấy tờ");
+        Assert.Equal("LUOT_KHONG_NGHI_MAT", (await Assert.ThrowsAsync<LoiNghiepVu>(() => RutLai().ThucHienAsync(2, yc))).Ma);
+        Assert.Equal(TrangThaiLuot.DaRa, luot.TrangThai);
+    }
+
+    private GiuXeNghiMatUseCase GiuXe() => new(_repo, _goiCho, _tb, _clock);
+    private BoNghiMatUseCase BoNghiMat() => new(_repo, _goiCho, _tb);
+
+    [Fact]
+    public async Task GiuXeNghiMat_BaoChuXeMotLan_ChuXeBoNghiMat_CongVanHoiLai()
+    {
+        var luot = _repo.CoLuot(1, _clock.BayGio.AddHours(-2));
+        var yc = await RaVaTaoYeuCau();
+        await NguoiDung().ThucHienAsync(2, yc, false);
+        // Bảo vệ chưa giữ xe thì chủ xe chưa bỏ nghi mất được
+        Assert.Equal("CHUA_GIU_XE", (await Assert.ThrowsAsync<LoiNghiepVu>(() => BoNghiMat().ThucHienAsync(2, luot.Id))).Ma);
+
+        await GiuXe().ThucHienAsync(9, luot.Id);
+        await GiuXe().ThucHienAsync(9, luot.Id); // bấm lại: không báo trùng
+        Assert.Equal(TrangThaiLuot.NghiMat, luot.TrangThai);
+        Assert.Equal(2, Assert.Single(_tb.DaGui, t => t.NoiDung.Contains("giữ an toàn")).TaiKhoanId);
+        Assert.Equal(9, Assert.Single(_repo.SuKien, s => s.LyDo!.Contains("đưa về bãi")).AdminId);
+        Assert.True((await Ra().ThucHienAsync(new AnhCong("30A12345"))).NghiMat); // vẫn không ai lấy ra được
+
+        _clock.BayGio = _clock.BayGio.AddHours(3); // không giới hạn 60 giây
+        Assert.Equal("KHONG_TIM_THAY_LUOT", (await Assert.ThrowsAsync<LoiNghiepVu>(() => BoNghiMat().ThucHienAsync(3, luot.Id))).Ma);
+        await BoNghiMat().ThucHienAsync(2, luot.Id);
+        Assert.Equal((TrangThaiLuot.DangGui, (DateTime?)null), (luot.TrangThai, luot.GiuXeLuc));
+        Assert.DoesNotContain(_phat.DaPhat, e => e is XeDaRa);
+
+        await RaVaTaoYeuCau(); // lần lấy xe sau: vẫn hỏi chủ xe
+        Assert.Equal(TrangThaiLuot.ChoXacNhan, luot.TrangThai);
+        Assert.Equal("LUOT_KHONG_NGHI_MAT", (await Assert.ThrowsAsync<LoiNghiepVu>(() => GiuXe().ThucHienAsync(9, luot.Id))).Ma);
+    }
+
+    [Fact]
     public async Task Het60Giay_KhongMoCong_ChuyenAdmin_AdminMoTayCoLyDo()
     {
         var luot = _repo.CoLuot(1, _clock.BayGio.AddHours(-2));
@@ -465,7 +562,7 @@ public class CongRaVaoUseCaseTests
         Assert.Equal(TrangThaiLuot.DaRa, luot.TrangThai);
         var sk = _repo.SuKien.Last();
         Assert.Equal((SuKienCong.ChoQua, (int?)1), (sk.KetQua, sk.AdminId));
-        Assert.StartsWith("Admin mở tay", sk.LyDo);
+        Assert.StartsWith("Mở tay tại cổng", sk.LyDo);
     }
 
     [Fact]

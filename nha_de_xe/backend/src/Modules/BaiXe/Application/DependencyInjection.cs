@@ -22,9 +22,15 @@ public static class DependencyInjection
         s.AddScoped<SuaCameraUseCase>();
         s.AddScoped<XoaCameraUseCase>();
         s.AddScoped<LayChoTrongUseCase>();
-        s.AddScoped<NhanDienOCameraUseCase>(); // AI ô trống PKLot
+        s.AddScoped<BoSungOUseCase>();
+        s.AddSingleton<OnDinhTrangThaiO>();
+        s.AddSingleton<TheoDoiODo>();
+        s.AddScoped<TuTimOUseCase>();
+        s.AddScoped<TimOTrenAnhUseCase>();
+        s.AddScoped<NhanDienOCameraUseCase>(); // AI ô trống
         s.AddScoped<GanVungOUseCase>();
         s.AddScoped<XemVungOUseCase>();
+        s.AddScoped<ThuNhanDienOUseCase>();
         s.AddScoped<IBaiXeModule, BaiXeModule>(); // cổng công khai (AI ô trống sẽ gọi)
         return s;
     }

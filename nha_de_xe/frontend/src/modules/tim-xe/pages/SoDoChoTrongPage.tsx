@@ -15,7 +15,7 @@ type Loc = 'TAT_CA' | 'XE_MAY' | 'O_TO';
 const TEN_LOC: Record<Loc, string> = { TAT_CA: 'Tất cả', XE_MAY: 'Xe máy', O_TO: 'Ô tô' };
 
 /**
- * Sơ đồ chỗ trống (Admin và người dùng cùng xem): chấm tròn là khu xe máy (R, S, Hầm B1/B2), chấm vuông là khu ô tô (A–Q).
+ * Sơ đồ chỗ trống (Admin và người dùng cùng xem): chấm tròn là khu xe máy (R, S, hầm B1, B2), chấm vuông là khu ô tô (A–Q).
  * Nút lọc "Xe máy / Ô tô" chỉ hiện chấm của một loại. Khu ô tô chưa đặt sức chứa hiện màu xám.
  * Số trên chấm là chỗ còn trống (đã trừ suất đang giữ cho xe vừa qua cổng). Tự cập nhật mỗi 10 giây.
  * Người dùng: chạm chấm khu → thẻ khu → "Xem đường đi" từ Cổng vào X (chỉ để xem: không tạo phiên, không giữ suất).

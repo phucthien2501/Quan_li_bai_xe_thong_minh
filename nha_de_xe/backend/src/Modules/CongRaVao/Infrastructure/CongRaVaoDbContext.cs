@@ -28,7 +28,8 @@ public class CongRaVaoDbContext : DbContext
             e.Property(x => x.XeId).HasColumnName("xe_id");
             e.Property(x => x.ThoiGianVao).HasColumnName("thoi_gian_vao").HasColumnType("datetime2(0)");
             e.Property(x => x.ThoiGianRa).HasColumnName("thoi_gian_ra").HasColumnType("datetime2(0)");
-            e.Property(x => x.TrangThai).HasColumnName("trang_thai").HasMaxLength(15).IsUnicode(false);
+            // Khoá lạc quan theo trạng thái: chủ xe bấm "Tôi bấm nhầm" đúng lúc bảo vệ mở tay thì người lưu sau bị từ chối, không ghi đè
+            e.Property(x => x.TrangThai).HasColumnName("trang_thai").HasMaxLength(15).IsUnicode(false).IsConcurrencyToken();
             e.Property(x => x.DoTinCayVao).HasColumnName("do_tin_cay_vao").HasPrecision(5, 4);
             e.Property(x => x.DoTinCayRa).HasColumnName("do_tin_cay_ra").HasPrecision(5, 4);
             e.Property(x => x.ViTriKhuId).HasColumnName("vi_tri_khu_id");
@@ -36,6 +37,7 @@ public class CongRaVaoDbContext : DbContext
             e.Property(x => x.ViTriNguon).HasColumnName("vi_tri_nguon").HasMaxLength(10).IsUnicode(false);
             e.Property(x => x.AnhVao).HasColumnName("anh_vao").HasMaxLength(120).IsUnicode(false);
             e.Property(x => x.AnhRa).HasColumnName("anh_ra").HasMaxLength(120).IsUnicode(false);
+            e.Property(x => x.GiuXeLuc).HasColumnName("giu_xe_luc").HasColumnType("datetime2(0)");
             e.Ignore(x => x.DangMo);
         });
 
@@ -56,6 +58,7 @@ public class CongRaVaoDbContext : DbContext
             e.Property(x => x.QuanLyTraLoiLuc).HasColumnName("quan_ly_tra_loi_luc").HasColumnType("datetime2(0)");
             e.Property(x => x.LyDo).HasColumnName("ly_do").HasMaxLength(255);
             e.Property(x => x.KetThucLuc).HasColumnName("ket_thuc_luc").HasColumnType("datetime2(0)");
+            e.Property(x => x.RutLaiLuc).HasColumnName("rut_lai_luc").HasColumnType("datetime2(0)");
             // Khoá lạc quan: UPDATE ... WHERE id = @id AND phien_ban = @cu. Không khớp (người khác vừa sửa) → DbUpdateConcurrencyException
             e.Property(x => x.PhienBan).HasColumnName("phien_ban").IsRowVersion();
             e.Ignore(x => x.DangCho);

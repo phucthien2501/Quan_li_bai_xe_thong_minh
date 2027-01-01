@@ -11,6 +11,7 @@ namespace NhaXe.Api.Modules.TaiKhoan;
 [Route("api/auth")]
 [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("auth")] // giới hạn số lần/phút mỗi IP (Program.cs)
 [Tags("1. TaiKhoan")]
+[ChoBaoVeKhu(PhamViKhuTruc.TuLoc)]
 public class AuthController : ControllerBase
 {
     [HttpPost("dang-nhap")]

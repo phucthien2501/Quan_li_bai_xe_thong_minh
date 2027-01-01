@@ -19,7 +19,7 @@ export function DangKyPage() {
   const [xong, setXong] = useState(false);
   const [ban, setBan] = useState(false);
 
-  if (phien && !ban) return <Navigate to={duongMacDinh(phien.vaiTro)} replace />;
+  if (phien && !ban) return <Navigate to={duongMacDinh(phien)} replace />;
 
   async function gui(e: FormEvent) {
     e.preventDefault(); setLoi('');

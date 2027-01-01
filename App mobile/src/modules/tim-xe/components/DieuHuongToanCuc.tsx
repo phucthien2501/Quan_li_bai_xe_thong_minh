@@ -173,7 +173,7 @@ export function DieuHuongToanCuc() {
             <>
               <Text style={s.icon}>➜</Text>
               <Text style={s.chu} numberOfLines={2}>
-                Đang dẫn đường tới <Text style={{ fontWeight: '800' }}>{p.khuDich.ten}</Text> · giữ chỗ {du && <DemNguocGiuCho hetHanLuc={p.hetHanLuc} bayGio={du.bayGio} />}
+                Đang dẫn đường tới <Text style={{ fontWeight: '800' }}>{p.khuDich.ten}{p.maO ? `, ô ${p.maO}` : ''}</Text> · giữ chỗ {du && <DemNguocGiuCho hetHanLuc={p.hetHanLuc} bayGio={du.bayGio} />}
               </Text>
               <Pressable accessibilityRole="button" onPress={() => setMo(true)} style={s.nutNho}><Text style={s.nutNhoChu}>Mở bản đồ</Text></Pressable>
             </>

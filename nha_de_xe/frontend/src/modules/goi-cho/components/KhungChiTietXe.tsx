@@ -1,3 +1,4 @@
+import { BAT_NHOM_GIA_DINH } from '@/shared/tinhNang';
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '@/app/AppContext';
 import { DangTai, ThongBao } from '@/shared/ui/ui';
@@ -94,7 +95,7 @@ function NoiDung({ d }: { d: ChiTietXeAdmin }) {
           <div><dt>Loại xe</dt><dd>{tenLoaiXe(d.xe.loaiXeId)}</dd></div>
           <div><dt>Đăng ký lúc</dt><dd>{ngayGio(d.xe.taoLuc)}</dd></div>
           <div><dt>Duyệt lúc</dt><dd>{d.xe.duyetLuc ? `${ngayGio(d.xe.duyetLuc)} · ${d.xe.tenAdminDuyet ?? 'Admin không rõ'}` : <span className="mo">Không rõ</span>}</dd></div>
-          <div><dt>Nhóm gia đình</dt><dd>{d.xe.chiaSeNhom ? 'Có chia sẻ cho nhóm' : 'Không chia sẻ'}</dd></div>
+          {BAT_NHOM_GIA_DINH && <div><dt>Nhóm gia đình</dt><dd>{d.xe.chiaSeNhom ? 'Có chia sẻ cho nhóm' : 'Không chia sẻ'}</dd></div>}
           <div><dt>Hiện tại</dt><dd>
             {d.trongBai.dangTrongBai
               ? <><span className="nhan nhan-ok">Đang trong bãi</span> vào {ngayGio(d.trongBai.vaoLuc)}{d.trongBai.khu ? ` · ${d.trongBai.khu}` : ''}</>

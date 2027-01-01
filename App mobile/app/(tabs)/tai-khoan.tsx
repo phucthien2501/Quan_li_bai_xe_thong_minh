@@ -5,10 +5,11 @@ import { useAuth } from '@/shared/auth/AuthContext';
 import { IconTiep } from '@/shared/ui/icons';
 import { kieuChung, ManHinh } from '@/shared/ui/ManHinh';
 import { Nut, The } from '@/shared/ui/ui';
+import { BAT_NHOM_GIA_DINH } from '@/shared/tinhNang';
 import { bo, chu, khoang, mau } from '@/shared/theme';
 
 const MUC: { ten: string; moTa: string; toi: Href }[] = [
-  { ten: 'Nhóm gia đình', moTa: 'Tạo nhóm, mã mời, dùng chung xe', toi: '/nhom-gia-dinh' },
+  ...(BAT_NHOM_GIA_DINH ? [{ ten: 'Nhóm gia đình', moTa: 'Tạo nhóm, mã mời, dùng chung xe', toi: '/nhom-gia-dinh' as Href }] : []),
   { ten: 'Ra vào', moTa: 'Xác nhận xe ra, lịch sử ra vào', toi: '/ra-vao' },
   { ten: 'Mua / gia hạn gói', moTa: 'Chọn gói cho xe đã duyệt', toi: '/mua-goi/0' },
   { ten: 'Sơ đồ chỗ trống', moTa: 'Chỗ còn ở các khu xe máy', toi: '/so-do' },

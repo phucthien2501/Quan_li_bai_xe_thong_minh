@@ -7,6 +7,9 @@ using NhaXe.Modules.TaiKhoan.Domain;
 public interface ITaiKhoanRepository
 {
     Task<TaiKhoan?> TimTheoSdtAsync(string sdt, CancellationToken ct);
+    /// <param name="khoa">Tên đã qua TenDangNhapBaoVe.ChuanHoa, để không phân biệt hoa thường và tên kiểu cũ có gạch nối.</param>
+    Task<TaiKhoan?> TimTheoTenDangNhapAsync(string khoa, CancellationToken ct);
+    /// <summary>null khi không có hoặc đã xoá.</summary>
     Task<TaiKhoan?> TimTheoIdAsync(int id, CancellationToken ct);
     Task<IReadOnlyList<TaiKhoan>> LayNhieuAsync(IEnumerable<int> ids, CancellationToken ct);
     Task<IReadOnlyList<TaiKhoan>> LayTheoVaiTroAsync(string vaiTro, CancellationToken ct);
@@ -16,6 +19,8 @@ public interface ITaiKhoanRepository
     /// <summary>Danh sách tài khoản cho Admin, lọc theo từ khoá (họ tên / SĐT / email) và trạng thái.</summary>
     Task<IReadOnlyList<TaiKhoan>> TimKiemAsync(string? tuKhoa, string? trangThai, CancellationToken ct);
     void Them(TaiKhoan taiKhoan);
+    /// <summary>Thử xoá hẳn, chạy NGAY. false: bảng khác (xe, lượt gửi, thanh toán...) còn tham chiếu, dòng được giữ nguyên.</summary>
+    Task<bool> ThuXoaHanAsync(TaiKhoan taiKhoan, CancellationToken ct);
     Task LuuAsync(CancellationToken ct);
 }
 

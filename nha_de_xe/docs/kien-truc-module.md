@@ -1,6 +1,6 @@
 # Kiến trúc theo module (Modular Monolith, Buổi 12)
 
-Cập nhật 17/11/2026: thiết kế lại **theo báo cáo v10** (chia khu, camera lối vào khu, 3 mô hình: Model A, PaddleOCR, YOLOv8 PKLot;
+Cập nhật 17/11/2026: thiết kế lại **theo báo cáo v10** (chia khu, camera lối vào khu, 3 mô hình: Model A, PaddleOCR, ô đỗ ô tô;
 bỏ Model B). Đây là **thiết kế đích**: code hiện có của 7 module sẽ làm lại theo đây. Bản 16/11 (quét biển từng ô bằng camera trên cao)
 đã bỏ, lưu ở `_sao-luu/`.
 
@@ -42,11 +42,11 @@ Hình luồng từng module (thiết kế theo v10, mỗi bước ghi API / Cont
 | 7 | BaiXe | Bãi chia khu thế nào, ô nào trống, đi lối nào? | `khu_vuc` (**+ `suc_chua`**), `o_do`, `camera` (**+ `vai_tro`**), `trang_thai_o`, `nut_duong_di`, `canh_duong_di` | `IBaiXeModule`: `CapNhatTrangThaiOAsync`, **`LayKhuAsync(loaiXeId)`**, **`LayCameraAsync`**, **`LayOTheoCameraAsync`**, **`TimDuongAsync(tuNut, denKhu)`** |
 | 8 | TimXe | Xe vào khu nào, khu còn chỗ không, xe tôi ở đâu? | **`giu_cho_khu`** (V004), `vi_tri_xe`, `lan_quet` | `ITimXeModule`: **`LayThongKeDinhViAsync`** (cho BaoCao); nghe `XeDaVao`, `XeDaRa` |
 | 9 | BaoCao | Doanh thu, lượt gửi, độ chính xác AI? | (không bảng) | (không có; không ai gọi BaoCao) |
-| 10 | AiOTrong | Ô nào của khu ô tô đang trống? | (không bảng); `models/pklot_yolov8.onnx` | `IPhanLoaiO.PhanLoaiAsync(ảnh, đa giác các ô)` → `TRONG / CO_XE / KHONG_RO` từng ô |
+| 10 | AiOTrong | Ô nào của khu ô tô đang trống? | (không bảng); `models/o_do_obb.onnx` | `INhanDienO`: `TimAsync(ảnh)` → mọi ô thấy được, trống / có xe; `XemAsync(ảnh, vùng các ô)` → trạng thái từng ô đã biết chỗ (null: không thấy) |
 
-**Lưu ý về module 10.** Báo cáo v10 viết `IPhanLoaiO` được cài trong Infrastructure của AiBienSo, nhưng bảng module của v10 vẫn tách
-"10. AI ô trống". Thiết kế này **giữ 10 là module riêng** (không bảng, không trạng thái), vì đọc biển và phân loại ô là hai mô hình,
-hai nhiệm vụ khác nhau; module nghiệp vụ vẫn chỉ phụ thuộc hai interface `INhanDienBienSo` và `IPhanLoaiO` như v10 yêu cầu. Nếu muốn
+**Lưu ý về module 10.** Báo cáo v10 gọi interface này là `IPhanLoaiO` (phân loại từng ô đã cắt), cài trong Infrastructure của AiBienSo, nhưng bảng
+module của v10 vẫn tách "10. AI ô trống". Thiết kế này **giữ 10 là module riêng** (không bảng, không trạng thái), vì đọc biển và nhận diện ô là
+hai mô hình, hai nhiệm vụ khác nhau. Từ 01/01/2027 mô hình mới vừa tìm ô vừa biết trống / có xe nên interface đổi thành `INhanDienO`. Nếu muốn
 khớp chữ trong v10 thì gộp 10 vào 4, không đổi bên gọi.
 
 ## 2. Module nào hỏi module nào
@@ -68,7 +68,7 @@ khớp chữ trong v10 thì gộp 10 vào 4, không đổi bên gọi.
 | TimXe | `IBaiXeModule` | Khu theo loại xe, camera, ô + đa giác, ghi trạng thái ô, đường đi | **thêm** |
 | TimXe | `IGoiChoModule` | Biển số xe đang trong bãi; người hỏi có quyền dùng xe không | **thêm** |
 | TimXe | `INhanDienBienSo` | Ảnh camera lối vào khu → biển | **thêm** |
-| TimXe | `IPhanLoaiO` | Quét ô trống khu ô tô mỗi 2 phút / "Quét ngay" | **thêm** |
+| TimXe | `INhanDienO` | Quét ô trống khu ô tô mỗi 2 phút / "Quét ngay" | **thêm** |
 | TimXe | `IThongBaoModule` | "Mời vào khu B", biển lạ, sai loại khu, chưa định vị, khu đầy | **thêm** |
 | BaoCao | `ICongRaVaoModule`, `IGoiChoModule`, `ITimXeModule` | Lượt vào / ra, độ chính xác AI; doanh thu; tỉ lệ xe được ghi khu | **thêm** |
 
@@ -100,7 +100,7 @@ Api (controller mỏng; Program.cs chỉ lắp ráp; PhatSuKienTrongTienTrinh; S
  ├─ GoiCho       → Contracts của TaiKhoan, NhomGiaDinh, ThongBao (+ CongRaVao.Contracts chỉ để lấy kiểu sự kiện)
  ├─ NhomGiaDinh  → Contracts của ThongBao
  ├─ AiBienSo     → ONNX Runtime + SkiaSharp, Model A + PaddleOCR, không bảng
- ├─ AiOTrong     → ONNX Runtime + SkiaSharp, YOLOv8 PKLot, không bảng                                [chưa có code]
+ ├─ AiOTrong     → ONNX Runtime + SkiaSharp, tìm ô + trống / có xe, không bảng (code nằm trong project AiBienSo)
  ├─ CongRaVao    → Contracts của GoiCho, AiBienSo, ThongBao, TaiKhoan
  ├─ ThongBao     → Contracts của TaiKhoan (+ FCM, SignalR)
  ├─ BaiXe        → Contracts của CongRaVao, GoiCho
@@ -144,19 +144,19 @@ database. Cách chuẩn hơn cho sự kiện là Outbox + RabbitMQ (Buổi 12), 
 | Application | `DaDoXeUseCase` | "Đã đỗ xe" / QR lối vào khu: chưa có khu → ghi `NGUOI_DUNG`; camera đã ghi khu khác → tin camera, báo Admin |
 | Application | `DoiSoatUseCases` | Danh sách chưa định vị (15 phút), biển lạ, sai loại khu, ảnh tin cậy thấp; Admin gán / gỡ từng xe (`ADMIN`) |
 | Application | `TimXeCuaToiUseCase` | Kiểm quyền (`LayXeDuocDungAsync`) → khu, giờ vào khu, ảnh → `TimDuongAsync` |
-| Application | `QuetOTrongUseCase` | Mỗi camera `GIAM_SAT`: ảnh + đa giác → `IPhanLoaiO` → `CapNhatTrangThaiOAsync`; ghi `lan_quet` |
+| Application | `QuetOTrongUseCase` | Mỗi camera `GIAM_SAT`: ảnh + đa giác → `INhanDienO` → `CapNhatTrangThaiOAsync`; ghi `lan_quet` |
 | Infrastructure | `TimXeDbContext` | `giu_cho_khu`, `vi_tri_xe`, `lan_quet` |
 | Api | `TimXeController`, 3 `BackgroundService` | Hết hạn suất giữ, chưa định vị, quét ô trống (2 phút, "Quét ngay") |
 
-**Chưa chốt (v10 để trống):** định vị ô tô tới từng ô. PKLot chỉ cho biết ô trống / có xe, không biết xe nào; muốn biết xe nào ở ô
+**Chưa chốt (v10 để trống):** định vị ô tô tới từng ô. AI ô trống chỉ cho biết ô trống / có xe, không biết xe nào; muốn biết xe nào ở ô
 nào thì phải đọc biển từ camera trên cao, đúng hướng Model B đã bỏ. Hiện thiết kế chỉ định vị ô tô ở **mức khu**, như xe máy.
 
 ## 2b. Thiết kế module 10, AiOTrong
 
-Không bảng, không trạng thái, chỉ một cửa `IPhanLoaiO.PhanLoaiAsync(ảnh, đa giác các ô)`. Bên trong: YOLOv8 PKLot (ONNX, 640) →
-hộp `space-empty` / `space-occupied` → ghép tâm hộp vào đa giác ô (nhiều hộp thì chọn hộp phủ nhiều nhất) → không hộp nào thì
-`KHONG_RO`. Lịch quét, ghi trạng thái ô thuộc TimXe (theo bảng module v10). Rủi ro cần đo: PKLot là bãi ô tô Brazil, góc cao; phải đo
-lại trên video bãi trường (7,4% ô có xe bị đoán trống trên tập kiểm định PKLot).
+Không bảng, không trạng thái, chỉ một cửa `INhanDienO`. Bên trong: YOLO11s-OBB (ONNX, 1280, train trên ACPDS) nhìn ảnh cả bãi → khung nghiêng từng ô
+kèm trống / có xe. BaiXe nhớ chỗ từng ô (thấy 5 lần liên tiếp) rồi xem trạng thái ở đúng chỗ đó; Admin vẽ tay được khi cần.
+Ba cách trước (YOLOv8 PKLot, phân loại từng ô vẽ tay, tìm xe YOLOX-S) đã bỏ. Chi tiết và số đo: `models/README.md`.
+Rủi ro cần đo: chưa thử trên ảnh camera của bãi mình.
 
 ## 2c. Thiết kế module 9, BaoCao
 
@@ -181,7 +181,7 @@ tỉ lệ Admin phải sửa biển), `IGoiChoModule.LayDoanhThuAsync` (bán gó
 
 ```
 models/                             model_a_yolov8n.onnx, paddleocr_rec_bien_so.onnx, dict_bien_so.txt, README.md
-                                    (+ pklot_yolov8.onnx khi làm module 10)
+                                    o_do_obb.onnx (module 10)
 backend/
   global.json                       .NET SDK 10
   src/

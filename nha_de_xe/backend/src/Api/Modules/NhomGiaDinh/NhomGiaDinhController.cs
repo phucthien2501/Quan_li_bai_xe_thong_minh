@@ -4,7 +4,19 @@ using NhaXe.Api.Common;
 using NhaXe.Modules.NhomGiaDinh.Application;
 namespace NhaXe.Api.Modules.NhomGiaDinh;
 
+/// <summary>Nhóm gia đình đang tắt (TuyChonNhom) thì mọi API nhóm trả 404, kể cả app bản cũ gọi vào.</summary>
+public sealed class ChanKhiTatNhom(TuyChonNhom tuyChon) : Microsoft.AspNetCore.Mvc.Filters.IActionFilter
+{
+    public void OnActionExecuting(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext c)
+    {
+        if (!tuyChon.Bat)
+            throw new NhaXe.SharedKernel.LoiNghiepVu(NhaXe.SharedKernel.LoaiLoi.KhongTimThay, "NHOM_DA_TAT", "Nhóm gia đình không còn dùng. Chỉ chủ xe xác nhận cho xe ra.");
+    }
+    public void OnActionExecuted(Microsoft.AspNetCore.Mvc.Filters.ActionExecutedContext c) { }
+}
+
 [ApiController, Authorize(Roles = "ADMIN,USER")]
+[ServiceFilter(typeof(ChanKhiTatNhom))]
 [Route("api/nhom-gia-dinh"), Tags("3. NhomGiaDinh")]
 public class NhomGiaDinhController : ControllerBase
 {

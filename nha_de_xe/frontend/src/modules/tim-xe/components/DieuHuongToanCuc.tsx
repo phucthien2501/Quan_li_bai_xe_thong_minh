@@ -155,7 +155,7 @@ export function DieuHuongToanCuc() {
           {dangDan && p ? (
             <>
               <span className="thanh-icon" aria-hidden="true">➜</span>
-              <span>Đang dẫn đường tới <strong>{p.khuDich.ten}</strong> · giữ chỗ {du && <DemNguocGiuCho hetHanLuc={p.hetHanLuc} bayGio={du.bayGio} />}</span>
+              <span>Đang dẫn đường tới <strong>{p.khuDich.ten}{p.maO && `, ô ${p.maO}`}</strong> · giữ chỗ {du && <DemNguocGiuCho hetHanLuc={p.hetHanLuc} bayGio={du.bayGio} />}</span>
               <button type="button" className="nut nut-nho" onClick={() => setMo(true)}>Mở bản đồ</button>
             </>
           ) : daDo ? (

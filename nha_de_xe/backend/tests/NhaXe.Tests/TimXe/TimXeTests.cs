@@ -305,12 +305,47 @@ public class TimXeTests
         Assert.Equal(huong, QuyTacKhu.HuongTheoCamera(vaiTro, dangGhi, khuCamera));
 
     [Fact]
-    public async Task XeMayDiVaoKhuOTo_VanGhi_BaoAdmin()
+    public async Task XeMayDiVaoKhuOTo_KhongGhi_KhongTruChoOTo_BaoNguoiDungVaAdmin()
+    {
+        await VaoCong(2, 10); // được mời vào Khu D
+        var kq = await Camera().ThucHienAsync(1, "29B112345", null, null);
+        Assert.Equal((KetQuaCamera.SaiLoaiXe, 0), (kq.KetQua, kq.SoXeTrongKhu));
+        Assert.Empty(_repo.ViTri);
+        Assert.Null(_cong.TheoXe[2].ViTriKhuId);
+        var khuA = (await Tinh().ThucHienAsync(_clock.BayGio)).Single(k => k.ThongTin.Id == 1);
+        Assert.Equal((0, 4), (khuA.SoXe, khuA.ConLai));
+        Assert.Equal(TrangThaiGiu.DangGiu, _repo.Giu.Single().TrangThai); // suất ở khu xe máy vẫn còn
+        Assert.Contains(_tb.DaGui, t => t.TaiKhoanId is null && t.NoiDung.Contains("không dành cho loại xe này"));
+        Assert.Contains(_tb.DaGui, t => t.TaiKhoanId == 2 && t.NoiDung.Contains("Khu A không dành cho xe máy, mời bạn sang Khu D"));
+
+        // camera tự quét mỗi giây: trong 30 giây vẫn từ chối nhưng không báo lại
+        var soTb = _tb.DaGui.Count;
+        _clock.BayGio = _clock.BayGio.AddSeconds(5);
+        Assert.Equal(KetQuaCamera.SaiLoaiXe, (await Camera().ThucHienAsync(1, "29B112345", null, null)).KetQua);
+        Assert.Equal((soTb, 1), (_tb.DaGui.Count, _repo.DiSai.Count));
+        Assert.Equal("Khu A (sai loại xe)", (await new LayDiSaiKhuUseCase(_repo, _bai, _goiCho).ThucHienAsync()).GanDay.Single().KhuThucTe);
+
+        // sau đó đến đúng khu xe máy thì ghi bình thường
+        Assert.Equal(KetQuaCamera.DaGhi, (await Camera().ThucHienAsync(5, "29B112345", null, null)).KetQua);
+        Assert.Equal(4, _cong.TheoXe[2].ViTriKhuId);
+    }
+
+    [Fact]
+    public async Task OToDiVaoKhuXeMay_KhongGhi()
+    {
+        await VaoCong(1, 10);
+        Assert.Equal(KetQuaCamera.SaiLoaiXe, (await Camera().ThucHienAsync(4, "30A12345", null, null)).KetQua);
+        Assert.Null(_cong.TheoXe[1].ViTriKhuId);
+    }
+
+    [Fact]
+    public async Task XeMayDaBiGhiNhamKhuOToTuTruoc_CameraRaVanGoDuoc()
     {
         await VaoCong(2, 10);
+        _cong.TheoXe[2] = _cong.TheoXe[2] with { ViTriKhuId = 1 };
         var kq = await Camera().ThucHienAsync(1, "29B112345", null, null);
-        Assert.Equal(KetQuaCamera.DaGhi, kq.KetQua);
-        Assert.Contains(_tb.DaGui, t => t.TaiKhoanId is null && t.NoiDung.Contains("không dành cho loại xe này"));
+        Assert.Equal((KetQuaCamera.DaGhi, HuongDi.Ra), (kq.KetQua, kq.Huong));
+        Assert.Null(_cong.TheoXe[2].ViTriKhuId);
     }
 
     [Fact]

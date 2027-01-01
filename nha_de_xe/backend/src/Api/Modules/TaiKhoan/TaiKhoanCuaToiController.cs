@@ -10,6 +10,7 @@ namespace NhaXe.Api.Modules.TaiKhoan;
 [Route("api/tai-khoan/toi")]
 [Authorize]
 [Tags("1. TaiKhoan")]
+[ChoBaoVeKhu(PhamViKhuTruc.TuLoc)]
 public class TaiKhoanCuaToiController : ControllerBase
 {
     [HttpGet]

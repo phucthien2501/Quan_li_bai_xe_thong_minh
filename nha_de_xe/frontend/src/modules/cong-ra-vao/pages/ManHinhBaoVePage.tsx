@@ -1,291 +1,247 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useApp } from '@/app/AppContext';
 import { useTaiDuLieu } from '@/shared/ui/useTaiDuLieu';
-import { hienThiBienSo, tenLoaiXe } from '@/shared/utils/format';
-import type { VaiTroCamera } from '@/modules/bai-xe/models';
-import type { CameraBai } from '@/modules/bai-xe/models';
-import type { DuLieuCameraBaoVe } from '@/modules/bai-xe/services/baiXeService';
-import type { XeBaoVe, SoDoBaoVe } from '@/modules/bai-xe/services/baiXeService';
+import { hienThiBienSo } from '@/shared/utils/format';
+import type { KhuCho } from '@/modules/tim-xe/models';
+import type { XeBaoVe } from '@/modules/bai-xe/services/baiXeService';
+import { cacViTri, ghepHinh, lyDoCanhBao, tenTrangOTo, tinhLuoi, tinHieu, type NguonHinhNhan, type O, type Trang } from '../giamSat';
+import { cameraLanTruoc, NguonFileVideo, NguonWebcam } from '../camera/nguonHinh';
+import { useCameraToanKhu } from '../camera/useCameraToanKhu';
+import './giamSat.css';
 
-interface ThietBiVideo { id: string; ten: string }
+const CHU_KY_HINH_MS = 2_000;
+const TU_CHUYEN_MS = 10_000;
+const TRANG_CON: Trang[] = ['xe-may', 'o-to-1', 'o-to-2'];
 
-const TEN_VAI_TRO: Record<VaiTroCamera, string> = {
-  KHU_VAO: 'HƯỚNG VÀO KHU',
-  KHU_RA: 'HƯỚNG RA KHỎI KHU',
-  LOI_VAO_KHU: 'LỐI VÀO KHU',
-  GIAM_SAT: 'GIÁM SÁT',
-};
+/** Hỏi máy chủ khung hình mới 2 giây một lần. Khung chưa có hình mới thì giữ hình đang có. */
+function useKhungHinh() {
+  const { services } = useApp();
+  const [kq, setKq] = useState<{ nguon: NguonHinhNhan[]; nhanLuc: number }>({ nguon: [], nhanLuc: Date.now() });
+  const [loi, setLoi] = useState<string | null>(null);
+  useEffect(() => {
+    let conDung = true, hen = 0, sau = 0;
+    const giu = new Map<string, string>();
+    const hoi = async () => {
+      if (!document.hidden) {
+        try {
+          const d = await services.khungHinh.lay(sau);
+          if (!conDung) return;
+          sau = d.lucMs;
+          const nguon = d.ds.map((k) => {
+            const id = `${k.khoa}.${k.nguonId}`;
+            if (k.anh) giu.set(id, `data:image/jpeg;base64,${k.anh}`);
+            if (k.tat) giu.delete(id);
+            return { ...k, anh: giu.get(id) ?? null };
+          });
+          setKq({ nguon, nhanLuc: Date.now() });
+          setLoi(null);
+        } catch (e) { if (conDung) setLoi((e as Error).message); }
+      }
+      if (conDung) hen = window.setTimeout(() => void hoi(), CHU_KY_HINH_MS);
+    };
+    void hoi();
+    return () => { conDung = false; clearTimeout(hen); };
+  }, [services]);
+  return { ...kq, loi };
+}
 
 /**
- * Màn hình riêng cho bảo vệ: không dùng Layout quản trị thông thường để tận dụng toàn bộ màn hình.
- * Dữ liệu xe theo khu lấy từ API sơ đồ bãi; camera lấy từ cấu hình camera do Admin khai báo.
+ * Giám sát tổng (tài khoản toàn bãi, chỉ xem): camera toàn khu của mọi khu để xe trên một màn hình, không phải cuộn.
+ * Khu xe máy: camera cắm vào chính máy giám sát này. Khu ô tô: hình camera góc cao do máy ở khu gửi về. Camera đọc biển ở cổng và ở lối vào / ra của khu không nằm ở đây.
+ * Muốn nhiều màn hình như phòng điều khiển: mở nhiều cửa sổ, mỗi cửa sổ một trang (?trang=xe-may, o-to-1, o-to-2).
  */
 export function ManHinhBaoVePage() {
   const { services, phien, dangXuat } = useApp();
-  const nav = useNavigate();
-  const root = useRef<HTMLDivElement>(null);
-  const cauHinh = useTaiDuLieu<DuLieuCameraBaoVe>(() => services.baiXe.layCauHinhBaoVe(), [], 30_000);
-  const soDo = useTaiDuLieu<SoDoBaoVe>(() => services.baiXe.laySoDoBaoVe(), [], 5_000);
-  const [thietBi, setThietBi] = useState<ThietBiVideo[]>([]);
-  const [loiWebcam, setLoiWebcam] = useState('');
+  const [thamSo, setThamSo] = useSearchParams();
+  const soXe = useTaiDuLieu(() => services.timXe.laySoXeKhu(), [], 5_000);
+  const soDo = useTaiDuLieu(() => services.baiXe.laySoDoBaoVe(), [], 5_000);
+  const hinh = useKhungHinh();
   const [gio, setGio] = useState(new Date());
-  const [cameraPhongTo, setCameraPhongTo] = useState<number | null>(null);
-  const [toanManHinh, setToanManHinh] = useState(false);
+  const [tuChuyen, setTuChuyen] = useState(false);
+  const [moId, setMoId] = useState<string | null>(null);
+  const [toanManHinh, setToanManHinh] = useState(!!document.fullscreenElement);
 
+  useEffect(() => { const t = setInterval(() => setGio(new Date()), 1000); return () => clearInterval(t); }, []);
   useEffect(() => {
-    const id = window.setInterval(() => setGio(new Date()), 1_000);
-    return () => window.clearInterval(id);
-  }, []);
-
-  useEffect(() => {
-    void lietKeThietBi().then(setThietBi).catch(() => setThietBi([]));
     const doi = () => setToanManHinh(!!document.fullscreenElement);
     document.addEventListener('fullscreenchange', doi);
     return () => document.removeEventListener('fullscreenchange', doi);
   }, []);
 
-  const cameras = cauHinh.duLieu?.camera ?? [];
-  const khu = cauHinh.duLieu?.khu ?? [];
-  const nhomCamera = useMemo(() => {
-    const nhom: { khu: DuLieuCameraBaoVe['khu'][number] | null; camera: CameraBai[] }[] = khu
-      .map((k) => ({ khu: k, camera: cameras.filter((c) => c.khuId === k.id) }))
-      .filter((x) => x.camera.length > 0);
-    const idKhu = new Set(khu.map((k) => k.id));
-    const roi = cameras.filter((c) => !idKhu.has(c.khuId));
-    if (roi.length) nhom.push({ khu: null, camera: roi });
-    return nhom;
-  }, [khu, cameras]);
+  const trang = (['tat-ca', ...TRANG_CON] as string[]).includes(thamSo.get('trang') ?? '') ? thamSo.get('trang') as Trang : 'tat-ca';
+  const doiTrang = (t: Trang) => setThamSo(t === 'tat-ca' ? {} : { trang: t }, { replace: true });
+  // Đang xem một camera phóng to thì không tự chuyển
+  useEffect(() => {
+    if (!tuChuyen || moId) return;
+    const t = setTimeout(() => setThamSo({ trang: TRANG_CON[(TRANG_CON.indexOf(trang) + 1) % TRANG_CON.length] }, { replace: true }), TU_CHUYEN_MS);
+    return () => clearTimeout(t);
+  }, [tuChuyen, moId, trang, setThamSo]);
 
-  const dsXe: XeBaoVe[] = soDo.duLieu?.xeTrongBai ?? [];
-  const tongXe = soDo.duLieu?.xeTrongBai.length ?? 0;
+  const dsKhu = useMemo(() => soXe.duLieu?.khu ?? [], [soXe.duLieu]);
+  const viTri = useMemo(() => cacViTri(dsKhu), [dsKhu]);
+  const cam = useCameraToanKhu(viTri.filter((v) => v.trang === 'xe-may').map((v) => v.id));
+  const tatCa = useMemo(() => ghepHinh(viTri, hinh.nguon, cam.ds), [viTri, hinh.nguon, cam.ds]);
+  const hien = trang === 'tat-ca' ? tatCa : tatCa.filter((o) => o.trang === trang);
+  const choThem = Math.max(0, gio.getTime() - hinh.nhanLuc);
+  const khuCua = (o: O) => dsKhu.find((k) => k.id === o.khuId);
+  const canhBao = tatCa.map((o) => ({ o, lyDo: lyDoCanhBao(o, khuCua(o), choThem) })).filter((x) => x.lyDo);
+  const dangMo = moId ? tatCa.find((o) => o.id === moId) ?? tatCa.find((o) => o.id.split('.')[0] === moId.split('.')[0]) : undefined;
   const chuaDinhVi = soDo.duLieu?.xeChuaDinhVi ?? [];
-  const soCameraBat = cameras.filter((c) => c.dangBat).length;
-
-  async function xinQuyenWebcam() {
-    setLoiWebcam('');
-    try {
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error('Trình duyệt không hỗ trợ camera. Hãy mở bằng localhost hoặc HTTPS.');
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-      stream.getTracks().forEach((t) => t.stop());
-      setThietBi(await lietKeThietBi());
-    } catch (e) {
-      setLoiWebcam((e as Error).message || 'Không thể truy cập webcam.');
-    }
-  }
-
-  async function doiToanManHinh() {
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else if (root.current?.requestFullscreen) await root.current.requestFullscreen();
-    } catch (e) {
-      setLoiWebcam(`Không thể bật toàn màn hình: ${(e as Error).message}`);
-    }
-  }
+  const loi = hinh.loi ?? soXe.loi ?? soDo.loi;
 
   async function thoat() {
-    try { await services.auth.dangXuat(); } finally { dangXuat(); nav('/dang-nhap'); }
+    try { await services.auth.dangXuat(); } catch { /* mất mạng: vẫn thoát trên máy này */ }
+    dangXuat();
   }
+  const TEN_TRANG: [Trang, string][] = [
+    ['tat-ca', `Tất cả (${tatCa.length})`], ['xe-may', 'Xe máy'],
+    ['o-to-1', tenTrangOTo(viTri, dsKhu, 'o-to-1')], ['o-to-2', tenTrangOTo(viTri, dsKhu, 'o-to-2')],
+  ];
 
   return (
-    <main className="bv-man-hinh" ref={root}>
-      <header className="bv-thanh-tren">
-        <div className="bv-nhan-dien-he-thong">
-          <div className="bv-logo">NX</div>
-          <div>
-            <div className="bv-tieu-de-he-thong">TRUNG TÂM GIÁM SÁT NHÀ XE</div>
-            <div className="bv-phu-de">Màn hình bảo vệ · {phien?.hoTen ?? 'Nhân viên trực'}</div>
-          </div>
-        </div>
-        <div className="bv-thanh-cong-cu">
-          <div className="bv-dong-ho"><span className="bv-cham-song" />{gio.toLocaleTimeString('vi-VN')} <small>{gio.toLocaleDateString('vi-VN')}</small></div>
-          <button type="button" className="bv-nut" onClick={() => { void cauHinh.taiLai(); void soDo.taiLai(); }}>↻ Làm mới dữ liệu</button>
-          <button type="button" className="bv-nut" onClick={() => void xinQuyenWebcam()}>▣ Cho phép webcam</button>
-          <button type="button" className="bv-nut bv-nut-noi-bat" onClick={() => void doiToanManHinh()}>{toanManHinh ? 'Thu nhỏ ⤢' : 'Toàn màn hình ⛶'}</button>
-          {phien?.vaiTro === 'ADMIN' ? <button type="button" className="bv-nut bv-nut-thoat" onClick={() => nav('/admin/cong/vao')}>Màn hình nghiệp vụ</button> : <button type="button" className="bv-nut" onClick={() => nav('/bao-ve/tai-khoan')}>Tài khoản bảo vệ</button>}
-          <button type="button" className="bv-nut bv-nut-thoat" onClick={() => void thoat()}>Đăng xuất</button>
-        </div>
+    <main className="gs">
+      <header className="gs-dau">
+        <h1>Giám sát toàn bãi</h1>
+        <nav className="gs-trang" aria-label="Nhóm camera">
+          {TEN_TRANG.map(([t, ten]) => <button key={t} type="button" aria-pressed={trang === t} onClick={() => { setTuChuyen(false); doiTrang(t); }}>{ten}</button>)}
+          <button type="button" aria-pressed={tuChuyen} onClick={() => { if (!tuChuyen && trang === 'tat-ca') doiTrang('xe-may'); setTuChuyen(!tuChuyen); }}>Tự chuyển 10 giây</button>
+        </nav>
+        <span className="gs-so"><b>{soDo.duLieu?.xeTrongBai.length ?? '–'}</b> xe trong bãi</span>
+        {chuaDinhVi.length > 0 && (
+          <details className="gs-chua">
+            <summary><b>{chuaDinhVi.length}</b> xe chưa rõ khu</summary>
+            <DanhSachXe xe={chuaDinhVi} />
+          </details>
+        )}
+        <span className="gs-gio">{gio.toLocaleTimeString('vi-VN')}</span>
+        <button type="button" onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => { /* trình duyệt chặn */ })}>{toanManHinh ? 'Thu nhỏ' : 'Toàn màn hình ⛶'}</button>
+        <Link to="/bao-ve/tai-khoan">{phien?.hoTen ?? 'Tài khoản'}</Link>
+        <button type="button" onClick={() => void thoat()}>Đăng xuất</button>
       </header>
 
-      <section className="bv-thong-ke">
-        <div className="bv-chi-so"><span>CAMERA ĐÃ CẤU HÌNH</span><strong>{cameras.length}</strong><small>{soCameraBat} camera đang bật</small></div>
-        <div className="bv-chi-so"><span>XE ĐANG TRONG BÃI</span><strong>{tongXe}</strong><small>Dữ liệu vị trí từ hệ thống</small></div>
-        <div className="bv-chi-so"><span>KHU ĐANG SỬ DỤNG</span><strong>{khu.filter((k) => k.dangDung).length}</strong><small>Được cấu hình trong quản lý bãi</small></div>
-        <div className={`bv-chi-so ${chuaDinhVi.length ? 'bv-can-chu-y' : ''}`}><span>XE CHƯA ĐỊNH VỊ</span><strong>{chuaDinhVi.length}</strong><small>{chuaDinhVi.length ? 'Camera khu chưa ghi nhận được vị trí' : 'Không có xe tồn đọng'}</small></div>
-      </section>
-
-      {(cauHinh.loi || soDo.loi || loiWebcam) && (
-        <div className="bv-loi">{cauHinh.loi || soDo.loi || loiWebcam}</div>
+      {(loi || canhBao.length > 0) && (
+        <div className="gs-bao" role="status">
+          {loi && <span className="gs-loi">Không lấy được dữ liệu mới: {loi}</span>}
+          {canhBao.map(({ o, lyDo }) => (
+            <button key={o.id} type="button" onClick={() => setMoId(o.id)}><b>{o.ten}</b> {lyDo}</button>
+          ))}
+        </div>
       )}
 
-      <section className="bv-khoi-camera">
-        <div className="bv-muc-tieu-de">
-          <div><h1>Giám sát camera toàn bãi</h1><p>Các camera được gom theo khu vực đã khai báo trong Quản lý bãi.</p></div>
-          <div className="bv-chu-thich"><span><i className="bv-dot bv-dot-on" /> Camera bật</span><span><i className="bv-dot bv-dot-off" /> Camera tắt</span><span><i className="bv-dot bv-dot-canh" /> Cần cấu hình luồng</span></div>
-        </div>
-
-        {cauHinh.dangTai && !cauHinh.duLieu && <div className="bv-trong">Đang tải danh sách camera…</div>}
-        {cauHinh.duLieu && cameras.length === 0 && (
-          <div className="bv-trong">
-            <strong>Chưa có camera được cấu hình.</strong>
-            <span>Vào Quản lý bãi → Camera để khai báo camera và gắn camera vào từng khu.</span>
-            {phien?.vaiTro === 'ADMIN' && <Link to="/admin/quan-ly-bai" className="bv-lien-ket">Mở cấu hình camera</Link>}
-          </div>
-        )}
-
-        {nhomCamera.map(({ khu: k, camera: ds }) => {
-          const tenKhu = k?.ten ?? 'Camera chưa gắn khu';
-          const soLieu = k ? soDo.duLieu?.khu.find((x) => x.id === k.id) : undefined;
-          const xeCuaKhu = k ? dsXe.filter((x) => x.khuId === k.id) : [];
-          return (
-            <section className="bv-nhom-khu" key={k?.id ?? 'khong-khu'}>
-              <header className="bv-dau-khu">
-                <div><span className="bv-ma-khu">KHU VỰC</span><h2>{tenKhu}</h2><small>{ds.length} camera · {ds.filter((c) => c.dangBat).length} đang bật</small></div>
-                <div className="bv-so-xe-khu"><strong>{soLieu?.soXe ?? xeCuaKhu.length}</strong><span>xe được ghi nhận trong khu</span></div>
-                {k && <div className="bv-suc-chua"><span>Sức chứa</span><b>{k.sucChua}</b></div>}
-              </header>
-              <div className={`bv-luoi-camera ${cameraPhongTo && ds.some((c) => c.id === cameraPhongTo) ? 'bv-co-camera-phong-to' : ''}`}>
-                {ds.map((camera) => (
-                  <CameraBaoVeThe key={camera.id} camera={camera} tenKhu={tenKhu} thietBi={thietBi}
-                    phongTo={cameraPhongTo === camera.id}
-                    onPhongTo={() => setCameraPhongTo((id) => id === camera.id ? null : camera.id)} />
-                ))}
-              </div>
-              {k && (
-                <div className="bv-xe-trong-khu">
-                  <div className="bv-xe-trong-khu-dau"><strong>Xe đang được ghi nhận tại {tenKhu}</strong><span>{xeCuaKhu.length} xe</span></div>
-                  {xeCuaKhu.length ? (
-                    <div className="bv-danh-sach-xe">
-                      {xeCuaKhu.map((x) => (
-                        <div className="bv-xe-chip" key={x.luotGuiId}>
-                          <b>{hienThiBienSo(x.bienSo)}</b>
-                          <span>{tenLoaiXe(x.loaiXe)}</span>
-                          <small>{x.maO ? `Ô ${x.maO}` : 'Chưa xác định ô'}</small>
-                        </div>
-                      ))}
-                    </div>
-                  ) : <p className="bv-khong-co-xe">Chưa có lượt gửi nào được ghi nhận tại khu này.</p>}
-                </div>
-              )}
-            </section>
-          );
-        })}
-      </section>
-
-      <section className="bv-giai-thich">
-        <div className="bv-giai-thich-icon">◎</div>
-        <div>
-          <strong>Hệ thống xác định khu đỗ thực tế như thế nào?</strong>
-          <p>Camera loại <b>Hướng vào khu</b> đọc biển số, đối chiếu xe đang có lượt gửi mở rồi ghi nhận xe vào khu tương ứng. Camera loại <b>Hướng ra khỏi khu</b> ghi nhận xe rời khu. Backend lưu mã camera, mã khu, biển số nhận diện, độ tin cậy và thời điểm; số xe trong khu được cập nhật từ các sự kiện này.</p>
-          <p className="bv-luu-y">Vị trí hiển thị là khu được hệ thống ghi nhận gần nhất, không phải GPS. Nếu camera chưa kết nối, không đọc được biển hoặc xe đi qua lối không có camera thì xe có thể nằm trong mục “chưa định vị”. Camera RTSP cần được chuyển thành luồng WebRTC/HLS/MJPEG qua gateway trước khi trình duyệt phát trực tiếp.</p>
-          {phien?.vaiTro === 'ADMIN' && <div className="bv-lien-ket-nghiep-vu"><Link to="/admin/camera-khu">Mở màn hình xử lý AI camera khu →</Link><Link to="/admin/bai-xe">Danh sách xe và vị trí hiện tại →</Link><Link to="/admin/quan-ly-bai">Cấu hình khu và camera →</Link></div>}
-        </div>
-      </section>
-
-      {chuaDinhVi.length > 0 && (
-        <section className="bv-chua-dinh-vi">
-          <div><strong>Xe đang trong bãi nhưng chưa xác định được khu</strong><span>{chuaDinhVi.length} trường hợp cần kiểm tra</span></div>
-          <div className="bv-danh-sach-xe">
-            {chuaDinhVi.map((x) => <div className="bv-xe-chip bv-xe-chip-canh" key={x.luotGuiId}><b>{hienThiBienSo(x.bienSo)}</b><span>{x.tenChuXe}</span><small>Chưa có khu ghi nhận</small></div>)}
-          </div>
-          {phien?.vaiTro === 'ADMIN' && <Link to="/admin/bai-xe" className="bv-lien-ket">Mở danh sách xe trong bãi để xử lý →</Link>}
-        </section>
-      )}
-
-      <footer className="bv-chan-trang">NHÀ XE THÔNG MINH · MÀN HÌNH DÀNH CHO BẢO VỆ · DỮ LIỆU TỰ CẬP NHẬT MỖI 5 GIÂY</footer>
+      {soXe.duLieu ? <Luoi o={hien} khuCua={khuCua} choThem={choThem} mo={setMoId} /> : <p className="gs-cho">{loi ? '' : 'Đang tải danh sách camera…'}</p>}
+      {dangMo && <PhongTo o={dangMo} khu={khuCua(dangMo)} cungKhu={tatCa.filter((x) => x.khuId === dangMo.khuId && x.id !== dangMo.id)} choThem={choThem}
+        xe={(soDo.duLieu?.xeTrongBai ?? []).filter((x) => x.khuId === dangMo.khuId)} mo={setMoId} dong={() => setMoId(null)}
+        chonCam={dangMo.trang === 'xe-may' ? <ChonCamera key={dangMo.id} o={dangMo} cam={cam} /> : null} />}
     </main>
   );
 }
 
-function CameraBaoVeThe({ camera, tenKhu, thietBi, phongTo, onPhongTo }: {
-  camera: CameraBai; tenKhu: string; thietBi: ThietBiVideo[]; phongTo: boolean; onPhongTo: () => void;
-}) {
-  const [thietBiId, setThietBiId] = useState('');
+function Luoi({ o, khuCua, choThem, mo }: { o: O[]; khuCua: (o: O) => KhuCho | undefined; choThem: number; mo: (id: string) => void }) {
+  const khung = useRef<HTMLDivElement>(null);
+  const [co, setCo] = useState({ rong: 1280, cao: 640 });
+  useEffect(() => {
+    const el = khung.current!;
+    const do_ = () => { const s = getComputedStyle(el); setCo({ rong: el.clientWidth - parseFloat(s.paddingLeft) * 2, cao: el.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom) }); };
+    do_();
+    const ro = new ResizeObserver(do_);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const l = tinhLuoi(o.length, co.rong, co.cao);
   return (
-    <article className={`bv-the-camera ${!camera.dangBat ? 'bv-camera-tat' : ''} ${phongTo ? 'bv-camera-phong-to' : ''}`}>
-      <header className="bv-camera-dau">
-        <div className="bv-camera-ten"><i className={`bv-dot ${camera.dangBat ? 'bv-dot-on' : 'bv-dot-off'}`} /><div><strong>{camera.ten}</strong><small>{tenKhu} · #{camera.id}</small></div></div>
-        <span className="bv-camera-vai-tro">{TEN_VAI_TRO[camera.vaiTro]}</span>
-      </header>
-      <div className="bv-khung-feed">
-        {!camera.dangBat ? <div className="bv-feed-placeholder"><b>CAMERA ĐANG TẮT</b><span>Bật camera trong Quản lý bãi để hiển thị.</span></div>
-          : thietBiId ? <WebcamFeed deviceId={thietBiId} />
-          : <NguonFeed url={camera.nguonAnh} />}
-        <span className="bv-feed-overlay">CAM {String(camera.id).padStart(2, '0')} · {TEN_VAI_TRO[camera.vaiTro]}</span>
-        <button className="bv-phong-to" onClick={onPhongTo}>{phongTo ? 'Thu nhỏ' : 'Phóng to'} ⛶</button>
-      </div>
-      <footer className="bv-camera-chan">
-        <label>Đầu vào hình ảnh
-          <select value={thietBiId} onChange={(e) => setThietBiId(e.target.value)}>
-            <option value="">Nguồn đã cấu hình</option>
-            {thietBi.map((t) => <option key={t.id} value={t.id}>{t.ten}</option>)}
-          </select>
-        </label>
-        <small title={camera.nguonAnh}>Nguồn: {tomTatNguon(camera.nguonAnh)}</small>
-      </footer>
-    </article>
+    <div ref={khung} className={`gs-luoi ${l.cuon ? 'cuon' : ''}`}
+      style={{ gridTemplateColumns: `repeat(${l.cot}, minmax(0, 1fr))`, gridTemplateRows: l.cuon ? `repeat(${l.hang}, ${Math.round((co.rong / l.cot) * 9 / 16)}px)` : `repeat(${l.hang}, minmax(0, 1fr))` }}>
+      {o.map((x) => <Khung key={x.id} o={x} khu={khuCua(x)} choThem={choThem} bam={() => mo(x.id)} />)}
+    </div>
   );
 }
 
-function NguonFeed({ url }: { url: string }) {
-  const nguon = url.trim();
-  if (!nguon) return <div className="bv-feed-placeholder"><b>CHƯA CẤU HÌNH NGUỒN</b><span>Nhập URL camera trong Quản lý bãi → Camera.</span></div>;
-  if (/^rtsps?:\/\//i.test(nguon)) return <div className="bv-feed-placeholder"><b>NGUỒN RTSP</b><span>Trình duyệt không phát RTSP trực tiếp. Cần gateway chuyển sang WebRTC, HLS hoặc MJPEG.</span></div>;
-  if (/\.(mp4|webm|ogg|m3u8)(\?.*)?$/i.test(nguon)) return <VideoFeed url={nguon} />;
-  return <AnhFeed url={nguon} mjpeg={/\.(mjpg|mjpeg)(\?.*)?$/i.test(nguon)} />;
+const gioPhut = (ms: number) => new Date(ms).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+const CHU: Record<'tat' | 'chua', string> = { tat: 'Đã tắt camera', chua: 'Chưa kết nối' };
+const CHU_CAM = { ...CHU, chua: 'Bấm để chọn camera', 'dang-mo': 'Đang mở camera…', mat: 'Mất tín hiệu', song: null };
+
+/** Một camera: hình, tên khu, số chỗ còn, ô vừa đổi trạng thái (khu ô tô). bam trống: khung lớn, không bấm được. */
+function Khung({ o, khu, choThem, bam }: { o: O; khu: KhuCho | undefined; choThem: number; bam?: () => void }) {
+  const th = tinHieu(o, choThem);
+  const lyDo = lyDoCanhBao(o, khu, choThem);
+  const n = o.nguon;
+  const chu = o.trang === 'xe-may' ? CHU_CAM[o.cam?.tt ?? 'chua']
+    : th === 'mat' ? `Mất tín hiệu từ ${gioPhut(Date.now() - n!.tuoiMs - choThem)}` : th === 'song' ? null : CHU[th];
+  const dong = th === 'mat' ? (lyDo === 'Mất tín hiệu' ? null : lyDo) : lyDo ?? (th === 'song' ? n?.ketQua : null);
+  const trong = (
+    <>
+      {n?.anh && <img src={n.anh} alt="" />}
+      {o.cam?.video && <HinhTrucTiep nguon={o.cam.video} />}
+      {chu && <span className="gs-chu">{chu}</span>}
+      <span className="gs-tren"><b>{o.ten}</b>{khu && <span>Còn {khu.conLai}/{khu.sucChua}</span>}</span>
+      {dong && <span className="gs-duoi">{dong}</span>}
+    </>
+  );
+  const lop = `gs-o ${th} ${lyDo ? 'bao' : ''}`;
+  return bam ? <button type="button" className={lop} onClick={bam} aria-label={`Phóng to ${o.ten}${lyDo ? `, ${lyDo}` : ''}`}>{trong}</button> : <div className={lop}>{trong}</div>;
 }
 
-function VideoFeed({ url }: { url: string }) {
-  const [loi, setLoi] = useState(false);
-  return <>{!loi ? <video className="bv-feed-media" src={url} autoPlay muted playsInline controls onError={() => setLoi(true)} />
-    : <div className="bv-feed-placeholder"><b>KHÔNG PHÁT ĐƯỢC LUỒNG</b><span>Kiểm tra URL, quyền truy cập hoặc định dạng stream.</span></div>}</>;
-}
-
-function AnhFeed({ url, mjpeg }: { url: string; mjpeg: boolean }) {
-  const [lanTai, setLanTai] = useState(0);
-  const [loi, setLoi] = useState(false);
+/** Chiếu lại một luồng đang mở; cùng lúc ở khung nhỏ và khung lớn đều được. */
+function HinhTrucTiep({ nguon }: { nguon: HTMLVideoElement }) {
+  const the = useRef<HTMLVideoElement>(null);
   useEffect(() => {
-    if (mjpeg) return;
-    const id = window.setInterval(() => setLanTai((n) => n + 1), 3_000);
-    return () => window.clearInterval(id);
-  }, [mjpeg]);
-  const src = mjpeg ? url : `${url}${url.includes('?') ? '&' : '?'}_cam_refresh=${lanTai}`;
-  if (loi) return <div className="bv-feed-placeholder"><b>KHÔNG TẢI ĐƯỢC ẢNH</b><span>Kiểm tra địa chỉ nguồn ảnh và kết nối mạng.</span></div>;
-  return <img className="bv-feed-media" src={src} alt="Luồng ảnh camera" onError={() => setLoi(true)} />;
+    const v = the.current!;
+    if (nguon.srcObject) v.srcObject = nguon.srcObject; else v.src = nguon.src;
+    v.play().catch(() => { /* khung vừa đóng */ });
+    return () => { v.srcObject = null; v.removeAttribute('src'); };
+  }, [nguon]);
+  return <video ref={the} muted loop playsInline />;
 }
 
-function WebcamFeed({ deviceId }: { deviceId: string }) {
-  const video = useRef<HTMLVideoElement>(null);
-  const [loi, setLoi] = useState('');
+/** Chọn, tắt camera toàn khu của khu xe máy. Nằm trong khung phóng to để lưới không có nút. */
+function ChonCamera({ o, cam }: { o: O; cam: ReturnType<typeof useCameraToanKhu> }) {
+  const oFile = useRef<HTMLInputElement>(null);
+  const bat = o.cam?.tt === 'song' || o.cam?.tt === 'dang-mo';
+  const mo = (id: string) => cam.mo(o.id, new NguonWebcam(id || null, 'Camera đã chọn'));
+  /** Camera dùng lần trước, không có thì camera chưa khu nào nhớ. */
+  const goiY = () => cameraLanTruoc(`toan-khu.${o.id}`)
+    ?? (cam.thietBi.find((t) => !Object.keys(cam.ds).some((id) => cameraLanTruoc(`toan-khu.${id}`) === t.id)) ?? cam.thietBi[0])?.id ?? '';
+  return (
+    <div className="gs-chon">
+      <select value="" onChange={(e) => (e.target.value === '__file' ? oFile.current?.click() : mo(e.target.value))} aria-label={`Nguồn hình ${o.ten}`}>
+        <option value="" disabled>Chọn camera của {o.ten} ▾</option>
+        {cam.thietBi.filter((t) => t.id).map((t) => <option key={t.id} value={t.id}>{t.ten}</option>)}
+        <option value="__file">File video…</option>
+      </select>
+      <input ref={oFile} type="file" accept="video/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) cam.mo(o.id, new NguonFileVideo(f)); e.target.value = ''; }} />
+      {bat ? <button type="button" onClick={() => cam.tat(o.id)}>Tắt camera</button> : <button type="button" onClick={() => mo(goiY())}>Mở camera</button>}
+      {o.cam?.loi && <p className="gs-loi">{o.cam.loi}</p>}
+    </div>
+  );
+}
+
+function PhongTo({ o, khu, cungKhu, xe, choThem, mo, dong, chonCam }: {
+  o: O; khu: KhuCho | undefined; cungKhu: O[]; xe: XeBaoVe[]; choThem: number; mo: (id: string) => void; dong: () => void; chonCam: ReactNode;
+}) {
+  const nut = useRef<HTMLButtonElement>(null);
+  const dongMoi = useRef(dong);
+  dongMoi.current = dong;
   useEffect(() => {
-    let huy = false;
-    let stream: MediaStream | null = null;
-    setLoi('');
-    navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false })
-      .then(async (s) => {
-        if (huy) { s.getTracks().forEach((t) => t.stop()); return; }
-        stream = s;
-        if (video.current) { video.current.srcObject = s; await video.current.play(); }
-      })
-      .catch((e: Error) => { if (!huy) setLoi(e.name === 'NotAllowedError' ? 'Chưa được cấp quyền webcam.' : e.message); });
-    return () => {
-      huy = true;
-      stream?.getTracks().forEach((t) => t.stop());
-      if (video.current) video.current.srcObject = null;
-    };
-  }, [deviceId]);
-  if (loi) return <div className="bv-feed-placeholder"><b>WEBCAM KHÔNG KẾT NỐI</b><span>{loi}</span></div>;
-  return <video className="bv-feed-media" ref={video} muted playsInline autoPlay />;
+    const truoc = document.activeElement as HTMLElement | null;
+    nut.current?.focus();
+    const phim = (e: KeyboardEvent) => { if (e.key === 'Escape') dongMoi.current(); };
+    window.addEventListener('keydown', phim);
+    return () => { window.removeEventListener('keydown', phim); truoc?.focus?.(); };
+  }, []);
+  return (
+    <div className="gs-lon" role="dialog" aria-modal="true" aria-label={o.ten}>
+      <Khung o={o} khu={khu} choThem={choThem} />
+      <aside>
+        <button ref={nut} type="button" onClick={dong}>Đóng (Esc)</button>
+        {chonCam}
+        {cungKhu.map((x) => <Khung key={x.id} o={x} khu={khu} choThem={choThem} bam={() => mo(x.id)} />)}
+        {khu && <><h2>Xe trong khu ({xe.length})</h2>{xe.length ? <DanhSachXe xe={xe} /> : <p>Chưa có xe nào được ghi nhận.</p>}</>}
+      </aside>
+    </div>
+  );
 }
 
-async function lietKeThietBi(): Promise<ThietBiVideo[]> {
-  if (!navigator.mediaDevices?.enumerateDevices) return [];
-  const ds = await navigator.mediaDevices.enumerateDevices();
-  return ds.filter((d) => d.kind === 'videoinput').map((d, i) => ({ id: d.deviceId, ten: d.label || `Webcam ${i + 1}` }));
-}
-
-function tomTatNguon(url: string) {
-  if (!url.trim()) return 'chưa khai báo';
-  if (/^rtsps?:\/\//i.test(url)) return 'RTSP · cần gateway';
-  try { return new URL(url, window.location.origin).host; } catch { return 'nguồn nội bộ'; }
+function DanhSachXe({ xe }: { xe: XeBaoVe[] }) {
+  return <ul className="gs-xe">{xe.map((x) => <li key={x.luotGuiId}><code>{hienThiBienSo(x.bienSo)}</code> <span>{x.maO ? `Ô ${x.maO}` : x.tenChuXe}</span></li>)}</ul>;
 }

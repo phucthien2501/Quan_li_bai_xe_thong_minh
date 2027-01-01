@@ -12,7 +12,7 @@ public class GhepYeuCau
     private readonly ITaiKhoanModule _taiKhoan;
     public GhepYeuCau(IGoiChoModule goiCho, ITaiKhoanModule taiKhoan) { _goiCho = goiCho; _taiKhoan = taiKhoan; }
 
-    public async Task<IReadOnlyList<YeuCauDto>> ThucHienAsync(IReadOnlyList<(YeuCauXacNhan YeuCau, int XeId)> ds, DateTime bayGio, CancellationToken ct)
+    public async Task<IReadOnlyList<YeuCauDto>> ThucHienAsync(IReadOnlyList<(YeuCauXacNhan YeuCau, int XeId, bool CoAnhRa)> ds, DateTime bayGio, CancellationToken ct)
     {
         if (ds.Count == 0) return Array.Empty<YeuCauDto>();
         var xe = await _goiCho.LayTinhTrangXeAsync(ds.Select(d => d.XeId), ct);
@@ -27,7 +27,7 @@ public class GhepYeuCau
             var x = xe.GetValueOrDefault(d.XeId);
             return new YeuCauDto(y.Id, y.LuotGuiId, d.XeId, x?.BienSo ?? $"#{d.XeId}", x?.ChuXeId ?? 0, Ten(x?.ChuXeId) ?? "",
                                  y.TaoLuc, y.HetHanLuc, y.SoGiayConLai(bayGio),
-                                 y.ChuXeDongY, Ten(y.ChuXeTraLoiId), y.QuanLyDongY, Ten(y.QuanLyId));
+                                 y.ChuXeDongY, Ten(y.ChuXeTraLoiId), y.QuanLyDongY, Ten(y.QuanLyId), d.CoAnhRa);
         }).ToList();
     }
 }
@@ -88,11 +88,18 @@ public class LayRaVaoCuaToiUseCase
             phi[l.Id] = await _goiCho.LaySoTienNoAsync(l.XeId, ct);
         var idLuot = luot.Select(l => l.Id).ToList();
         var yc = await _q.LayYeuCauGanNhatAsync(idLuot, ct);
+        // "Tôi bấm nhầm": lượt còn nghi mất, đúng người vừa bấm, trong 60 giây, lượt này chưa dùng lần nào. Bảo vệ đã giữ xe thì thay bằng nút "Xe đã an toàn, bỏ nghi mất"
+        var conRutLai = luot.Where(l => l.TrangThai == TrangThaiLuot.NghiMat && l.GiuXeLuc is null)
+            .Select(l => (l.Id, Yc: yc.GetValueOrDefault(l.Id))).Where(x => x.Yc is not null)
+            .ToDictionary(x => x.Id, x => (YeuCauId: x.Yc!.Id, Con: x.Yc.SoGiayRutLaiCon(taiKhoanId, bayGio)));
+        foreach (var id in await _q.LayLuotDaRutLaiAsync(conRutLai.Where(x => x.Value.Con > 0).Select(x => x.Key).ToList(), ct)) conRutLai.Remove(id);
+        (int? Id, int Con) RutLai(int luotId) => conRutLai.TryGetValue(luotId, out var r) && r.Con > 0 ? (r.YeuCauId, r.Con) : (null, 0);
         var dangBao = _baoMat is null ? new HashSet<int>() : (await _baoMat.LayLuotDangBaoAsync(idLuot, ct)).ToHashSet();
         var lichSu = luot.Select(l => new LuotGuiDto(l.Id, l.XeId, xe[l.XeId].BienSo, l.ThoiGianVao, l.ThoiGianRa, l.TrangThai,
                                                      phi.TryGetValue(l.Id, out var p) ? p : null,
                                                      yc.GetValueOrDefault(l.Id)?.KetQua, yc.GetValueOrDefault(l.Id)?.HetHanLuc,
-                                                     dangBao.Contains(l.Id))).ToList();
+                                                     dangBao.Contains(l.Id), RutLai(l.Id).Id, RutLai(l.Id).Con, l.GiuXeLuc,
+                                                     l.TrangThai == TrangThaiLuot.NghiMat && l.GiuXeLuc is not null && xe[l.XeId].ChuXeId == taiKhoanId)).ToList();
         return new RaVaoCuaToiDto(bayGio, dangCho, lichSu);
     }
 }

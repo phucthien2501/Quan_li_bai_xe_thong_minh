@@ -1,0 +1,52 @@
+/* Giám sát tổng: kín một màn hình, lưới tự vừa khít, không cuộn (trừ màn nhỏ). */
+.gs { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; background: #0e161d; color: #eaf1f6; color-scheme: dark; }
+.gs button, .gs a, .gs summary { padding: 6px 12px; border: 1px solid #435563; border-radius: 7px; background: #1a2a35; color: #dce7ef; font: inherit; font-size: .85rem; text-decoration: none; cursor: pointer; }
+.gs button:hover, .gs a:hover, .gs summary:hover { background: #263b49; }
+.gs button:focus-visible, .gs a:focus-visible, .gs summary:focus-visible { outline: 3px solid #8fd0ff; outline-offset: 1px; }
+.gs-dau { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 7px 10px; }
+.gs-dau h1 { margin: 0; font-size: 1.05rem; color: inherit; }
+.gs-trang { display: flex; flex-wrap: wrap; gap: 4px; }
+.gs .gs-trang button[aria-pressed="true"] { background: #e28a70; border-color: #e28a70; color: #15222c; font-weight: 700; }
+.gs-so { font-size: .9rem; color: #b6c5cf; }
+.gs-so b { color: #fff; font-size: 1.1rem; }
+.gs-gio { margin-left: auto; font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.gs-chua { position: relative; }
+.gs-chua summary { border-color: #a96f32; background: #302719; color: #ffd9a3; list-style: none; }
+.gs-chua[open] .gs-xe { position: absolute; z-index: 6; top: calc(100% + 4px); left: 0; width: 280px; max-height: 60vh; overflow: auto; padding: 10px 12px; border: 1px solid #a96f32; border-radius: 8px; background: #1b1812; }
+.gs-bao { flex: none; display: flex; gap: 6px; overflow-x: auto; padding: 0 10px 7px; white-space: nowrap; }
+.gs .gs-bao button { flex: none; border-color: #e5484d; background: #4a1a1d; color: #ffe1e1; }
+.gs-loi { align-self: center; color: #ffb7ab; font-size: .85rem; }
+.gs-cho { margin: auto; color: #9fb0bd; }
+.gs-luoi { flex: 1; min-height: 0; display: grid; gap: 6px; padding: 0 10px 10px; }
+.gs-luoi.cuon { overflow-y: auto; align-content: start; }
+.gs .gs-o { position: relative; display: block; min-width: 0; min-height: 0; padding: 0; overflow: hidden; border: 3px solid #2b3c49; border-radius: 6px; background: #05090c; color: #fff; text-align: left; }
+.gs .gs-o.tat { border-color: #a8842c; }
+.gs .gs-o.bao { border-color: #ff4d4f; }
+.gs-o img, .gs-o video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.gs-o.mat img { opacity: .3; }
+.gs-tren, .gs-duoi { position: absolute; left: 0; right: 0; display: flex; justify-content: space-between; gap: 8px; padding: 3px 7px; background: rgb(5 9 12 / .78); font-size: .82rem; line-height: 1.35; }
+.gs-tren { top: 0; }
+.gs-tren b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gs-tren span { flex: none; }
+.gs-duoi { bottom: 0; justify-content: flex-start; }
+.gs-o.bao .gs-duoi { background: #a3191f; }
+.gs-chu { position: absolute; inset: 0; display: grid; place-items: center; padding: 26px 8px; text-align: center; color: #a9bac6; font-size: .9rem; }
+.gs-o.tat .gs-chu { color: #f0cf7a; }
+.gs-o.mat .gs-chu { color: #fff; }
+.gs-lon { position: fixed; inset: 0; z-index: 10; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 12px; padding: 12px; background: #0a1015; }
+.gs-lon > .gs-o { height: 100%; }
+.gs-lon > .gs-o .gs-tren, .gs-lon > .gs-o .gs-duoi { padding: 8px 14px; font-size: 1.25rem; }
+.gs-lon > .gs-o .gs-chu { font-size: 1.4rem; }
+.gs-lon aside { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; }
+.gs-lon aside > * { flex: none; }
+.gs-lon aside .gs-o { width: 100%; aspect-ratio: 16 / 9; }
+.gs-chon { display: flex; flex-direction: column; gap: 6px; }
+.gs-chon select { padding: 8px 10px; border: 1px solid #435563; border-radius: 7px; background: #1a2a35; color: #dce7ef; font: inherit; }
+.gs-chon select:focus-visible { outline: 3px solid #8fd0ff; outline-offset: 1px; }
+.gs-chon .gs-loi { align-self: auto; }
+.gs-lon h2 { margin: 6px 0 0; font-size: 1rem; color: inherit; }
+.gs-lon p { margin: 0; color: #9fb0bd; }
+.gs-xe { margin: 0; padding: 0; list-style: none; }
+.gs-xe li { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid #2b3c49; font-size: .9rem; }
+.gs-xe code { color: #fff; font-weight: 700; background: none; padding: 0; }
+@media (max-width: 800px) { .gs-lon { grid-template-columns: 1fr; grid-template-rows: 45vh minmax(0, 1fr); } .gs-gio { margin-left: 0; } }

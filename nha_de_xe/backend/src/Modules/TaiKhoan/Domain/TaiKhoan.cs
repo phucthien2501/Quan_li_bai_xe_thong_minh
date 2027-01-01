@@ -14,7 +14,14 @@ public class TaiKhoan
 {
     public int Id { get; private set; }
     public string HoTen { get; private set; } = "";
-    public string Sdt { get; private set; } = "";
+    /// <summary>Số điện thoại, cũng là tên đăng nhập của khách và Admin. null: tài khoản bảo vệ theo khu (đăng nhập bằng <see cref="TenDangNhap"/>).</summary>
+    public string? Sdt { get; private set; }
+    /// <summary>Tên đăng nhập của tài khoản bảo vệ theo khu, ví dụ "KhuR" (V031, V033). Luôn có chữ cái nên không trùng được với số điện thoại.</summary>
+    public string? TenDangNhap { get; private set; }
+    /// <summary>Khu mà tài khoản bảo vệ này trực (V031): chỉ thấy và chỉ gửi ảnh cho đúng khu đó. null: không trực khu.</summary>
+    public int? KhuTrucId { get; private set; }
+    /// <summary>Cổng mà tài khoản bảo vệ này trực (V034): "VAO" / "RA". Không trực khu cũng không trực cổng là giám sát toàn bãi, chỉ xem.</summary>
+    public string? CongTruc { get; private set; }
     public string? Email { get; private set; }
     public string MatKhauHash { get; private set; } = "";
     public string VaiTro { get; private set; } = Domain.VaiTro.User;
@@ -44,7 +51,7 @@ public class TaiKhoan
         Id = id; HoTen = hoTen; Sdt = sdt; MatKhauHash = matKhauHash; VaiTro = vaiTro; TrangThai = trangThai;
     }
 
-    public bool BiKhoa => TrangThai == "KHOA";
+    public bool BiKhoa => TrangThai is "KHOA" or DaXoa;
 
     /// <summary>
     /// Cứ mỗi 5 lần sai liên tiếp thì tạm khoá đăng nhập: 15 phút, rồi 30, tối đa 60 phút.
@@ -65,7 +72,7 @@ public class TaiKhoan
     /// người dùng thật vẫn được nhắc có khoá tạm và cách mở.
     /// </summary>
     public static LoiNghiepVu LoiDangNhap() => new(LoaiLoi.ChuaDangNhap, "SAI_DANG_NHAP",
-        "Số điện thoại hoặc mật khẩu không đúng. Sai 5 lần liên tiếp sẽ bị tạm khoá 15 phút; dùng Quên mật khẩu để mở ngay.");
+        "Tài khoản hoặc mật khẩu không đúng. Sai 5 lần liên tiếp sẽ bị tạm khoá 15 phút; dùng Quên mật khẩu để mở ngay.");
 
     public void GhiSaiMatKhau(DateTime luc)
     {
@@ -84,12 +91,21 @@ public class TaiKhoan
         new(0, hoTen, sdt, hash, Domain.VaiTro.Admin) { Email = email };
 
     /// <summary>Tài khoản bảo vệ chỉ do Admin tạo; mật khẩu khởi tạo là mật khẩu tạm và bắt buộc đổi ở lần đăng nhập đầu.</summary>
-    public static TaiKhoan TaoBaoVe(string hoTen, string sdt, string email, string hash) =>
-        new(0, hoTen, sdt, hash, Domain.VaiTro.BaoVe) { Email = email, PhaiDoiMatKhau = true };
+    public static TaiKhoan TaoBaoVe(string hoTen, string tenDangNhap, int? khuTrucId, string hash, string? congTruc = null) =>
+        new() { HoTen = hoTen, TenDangNhap = tenDangNhap, KhuTrucId = khuTrucId, CongTruc = congTruc, MatKhauHash = hash, VaiTro = Domain.VaiTro.BaoVe, PhaiDoiMatKhau = true };
+
+    /// <summary>Tài khoản tạo theo khu: họ tên, số điện thoại, email không sửa được (không có số và email, tên theo khu).</summary>
+    public void KiemTraSuaDuocThongTin()
+    {
+        if (TenDangNhap is not null)
+            throw new LoiNghiepVu(LoaiLoi.KhongCoQuyen, "TAI_KHOAN_THEO_KHU",
+                "Tài khoản bảo vệ tạo theo khu nên không có thông tin cá nhân để sửa. Đổi khu trực thì xoá tài khoản này và tạo tài khoản cho khu mới.");
+    }
 
     /// <summary>Admin sửa thông tin định danh; không thay đổi vai trò, mật khẩu hoặc trạng thái.</summary>
     public void CapNhatThongTin(string hoTen, string sdt, string email)
     {
+        KiemTraSuaDuocThongTin();
         HoTen = hoTen;
         Sdt = sdt;
         Email = email;
@@ -98,6 +114,7 @@ public class TaiKhoan
     /// <summary>Người dùng tự sửa họ tên và email (đã chuẩn hoá). Số điện thoại là tên đăng nhập nên giữ nguyên.</summary>
     public void CapNhatThongTinCaNhan(string hoTen, string email)
     {
+        KiemTraSuaDuocThongTin();
         HoTen = hoTen;
         Email = email;
     }
@@ -233,6 +250,31 @@ public class TaiKhoan
         TrangThai = "KHOA";
         DongPhien();
         MaDay = null;
+    }
+
+    public const string DaXoa = "DA_XOA";
+
+    /// <summary>Admin không xoá được tài khoản quản trị.</summary>
+    public void KiemTraXoaDuoc()
+    {
+        if (VaiTro == Domain.VaiTro.Admin)
+            throw new LoiNghiepVu(LoaiLoi.KhongCoQuyen, "KHONG_XOA_ADMIN", "Không xoá được tài khoản quản trị.");
+    }
+
+    /// <summary>
+    /// Tài khoản còn trong lịch sử gửi xe / thanh toán nên không xoá hẳn được dòng: bỏ hết thông tin cá nhân và cách đăng nhập,
+    /// giữ lại một dòng "đã xoá" để lịch sử và doanh thu không mất. Số điện thoại, email, tên đăng nhập dùng lại được ngay.
+    /// </summary>
+    public void XoaThongTin(string hashNgauNhien)
+    {
+        KiemTraXoaDuoc();
+        HoTen = TenDangNhap is null ? $"Tài khoản đã xoá #{Id}" : $"{(HoTen.Length > 90 ? HoTen[..90] : HoTen)} (đã xoá)";
+        Sdt = null; Email = null;
+        TenDangNhap = $"da-xoa-{Id}";
+        MatKhauHash = hashNgauNhien;
+        MaKhoiPhucHash = null; MaKhoiPhucHetHanLuc = null;
+        TrangThai = DaXoa;
+        DongPhien();
     }
 
     public void MoKhoaBoiAdmin()

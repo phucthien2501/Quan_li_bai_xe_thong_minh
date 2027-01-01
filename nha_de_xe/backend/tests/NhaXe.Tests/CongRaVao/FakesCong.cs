@@ -47,6 +47,8 @@ public class FakeCongRaVaoRepository : ICongRaVaoRepository, ILuotGuiQuery
     public Task<YeuCauXacNhan?> TimYeuCauAsync(int id, CancellationToken ct) => Task.FromResult(TheoDoi(YeuCau.FirstOrDefault(x => x.Id == id)));
     public Task<YeuCauXacNhan?> TimYeuCauDangChoAsync(int luotGuiId, CancellationToken ct) =>
         Task.FromResult(TheoDoi(YeuCau.FirstOrDefault(x => x.LuotGuiId == luotGuiId && x.DangCho)));
+    public Task<bool> DaRutLaiAsync(int luotGuiId, CancellationToken ct) =>
+        Task.FromResult(YeuCau.Any(x => x.LuotGuiId == luotGuiId && x.RutLaiLuc is not null));
     public Task<IReadOnlyList<int>> LayIdYeuCauQuaHanAsync(DateTime bayGio, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<int>>(YeuCau.Where(x => x.DangCho && x.HetHanLuc <= bayGio).Select(x => x.Id).ToList());
 

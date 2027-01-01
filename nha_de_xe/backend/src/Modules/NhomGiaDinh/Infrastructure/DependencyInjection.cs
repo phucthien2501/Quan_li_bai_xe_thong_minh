@@ -6,9 +6,10 @@ namespace NhaXe.Modules.NhomGiaDinh.Infrastructure;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddNhomGiaDinhModule(this IServiceCollection s, string connectionString)
+    public static IServiceCollection AddNhomGiaDinhModule(this IServiceCollection s, string connectionString, bool bat)
     {
         s.AddDbContext<NhomGiaDinhDbContext>(o => o.UseSqlServer(connectionString));
+        s.AddSingleton(new TuyChonNhom(bat));
         s.AddScoped<IThanhVienNhomQuery, ThanhVienNhomQuery>();
         s.AddScoped<INhomRepository, NhomRepository>();
         s.AddSingleton<IMaMoiGenerator, MaMoiGenerator>();

@@ -16,6 +16,7 @@ public static class DependencyInjection
         s.AddScoped<DoiMaMoiUseCase>();
         s.AddScoped<RoiNhomUseCase>();
         s.AddScoped<GiaiTanNhomUseCase>();
+        s.AddScoped<BoTaiKhoanKhoiNhomUseCase>();
         return s;
     }
 }
